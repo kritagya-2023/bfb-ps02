@@ -1,0 +1,337 @@
+"""Ring detector for PS-02. Standard library only, deterministic.
+
+Pipeline
+  1. Entity resolution: decide when two applications are the same *person* (fuzzy name + DOB), and treat device_id,
+     sim_hash and payout_account_hash as exact identifiers.
+  2. Hard graph: union-find over applications that share a device, SIM, payout account or resolved person.
+  3. Soft groups: applications that share no identifier but share a bank branch (IFSC) and pin code.
+  4. Score every group from structural evidence that any ring generator has to leave behind (many people behind
+     one account or one phone in a short burst, one person behind many phones and accounts, chains where every
+     identifier is shared exactly twice), discounted by honest explanations (same family, joint account,
+     Common Service Centre web terminal, repeat borrower).
+Every rule is written down in ER_RULES and SCORE_RULES below so the memo can quote them.
+"""
+import datetime as dt
+import math
+import re
+from collections import defaultdict
+
+ER_RULES = """Two applications are the same person when the dates of birth match (or differ by one day, or have day
+and month swapped) AND the surnames match after phonetic normalisation (or one is an initial of the other) AND the
+first names match after normalisation (or one is an initial, or they are one edit apart). Devices, SIMs and payout
+accounts are the same when their identifiers are byte-identical after trimming and lower-casing."""
+
+ALIASES = {'md': 'mohammed', 'mohd': 'mohammed', 'mohammad': 'mohammed', 'muhammad': 'mohammed',
+           'mohamed': 'mohammed', 'laxmi': 'lakshmi', 'kumari': '', 'smt': '', 'shri': '', 'sri': '', 'mr': '',
+           'mrs': '', 'ms': '', 'dr': ''}
+
+
+def skeleton(tok):
+    t = re.sub(r'[^a-z]', '', tok.lower())
+    for a, b in (('ph', 'f'), ('sh', 's'), ('kh', 'k'), ('gh', 'g'), ('th', 't'), ('dh', 'd'), ('bh', 'b'),
+                 ('ch', 'c'), ('w', 'v'), ('z', 'j'), ('q', 'k'), ('x', 'ks'), ('ee', 'i'), ('oo', 'u'),
+                 ('y', 'i'), ('ow', 'au')):
+        t = t.replace(a, b)
+    t = re.sub(r'(.)\1+', r'\1', t)
+    if len(t) > 3:
+        t = t.rstrip('a')
+    return t[:1] + re.sub(r'[aeiou]', '', t[1:]) if t else ''
+
+
+def name_tokens(name):
+    toks = [ALIASES.get(x, x) for x in re.split(r'[\s.]+', name.lower()) if x]
+    toks = [x for x in toks if x]
+    if not toks:
+        return ('', '')
+    return (toks[0], toks[-1] if len(toks) > 1 else '')
+
+
+def edit1(a, b):
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) <= 1
+    if len(a) > len(b):
+        a, b = b, a
+    i = 0
+    while i < len(a) and a[i] == b[i]:
+        i += 1
+    return a[i:] == b[i + 1:]
+
+
+def tok_match(a, b):
+    if not a or not b:
+        return True
+    if len(a) == 1 or len(b) == 1:
+        return a[0] == b[0]
+    sa, sb = skeleton(a), skeleton(b)
+    return sa == sb or edit1(sa, sb) or edit1(a, b)
+
+
+def same_person(p, q):
+    return tok_match(p[0], q[0]) and tok_match(p[1], q[1]) and (p[0] or p[1]) and (q[0] or q[1])
+
+
+class UF:
+    def __init__(self, n):
+        self.p = list(range(n))
+
+    def find(self, i):
+        while self.p[i] != i:
+            self.p[i] = self.p[self.p[i]]
+            i = self.p[i]
+        return i
+
+    def union(self, a, b):
+        a, b = self.find(a), self.find(b)
+        if a != b:
+            self.p[max(a, b)] = min(a, b)
+
+
+def parse_ts(s):
+    try:
+        return dt.datetime.fromisoformat(s.strip().replace('Z', '+00:00')).replace(tzinfo=None)
+    except ValueError:
+        return dt.datetime(2000, 1, 1)
+
+
+def parse_date(s):
+    try:
+        return dt.date.fromisoformat(s.strip()[:10])
+    except ValueError:
+        return None
+
+
+def dob_keys(d):
+    """Blocking keys: the DOB itself, its neighbours and its day/month swap."""
+    if d is None:
+        return []
+    keys = {d, d + dt.timedelta(days=1), d - dt.timedelta(days=1)}
+    if d.day <= 12:
+        try:
+            keys.add(d.replace(month=d.day, day=d.month))
+        except ValueError:
+            pass
+    return sorted(keys)
+
+
+def resolve_people(rows):
+    """Return person id per row (union of rows judged to be the same person)."""
+    n = len(rows)
+    uf = UF(n)
+    toks = [name_tokens(r['name']) for r in rows]
+    dobs = [parse_date(r['dob']) for r in rows]
+    block = defaultdict(list)
+    for i, d in enumerate(dobs):
+        if d is not None:
+            block[d].append(i)
+    for i in range(n):
+        for k in dob_keys(dobs[i]):
+            for j in block.get(k, ()):
+                if j > i and same_person(toks[i], toks[j]):
+                    uf.union(i, j)
+    return [uf.find(i) for i in range(n)]
+
+
+def sigmoid(x):
+    return 1.0 / (1.0 + math.exp(-x))
+
+
+SCORE_RULES = [
+    # (feature, weight, plain-language reason shown in the ring view)
+    ('base', -4.0, ''),
+    ('acct_multi_people', 2.6, 'several different people are paid into the same bank account'),
+    ('acct_extra_people', 0.8, ''),
+    ('acct_multi_ifsc', 3.0, 'one bank account appears under different branch codes'),
+    ('joint_account', -2.4, 'looks like a joint account of one household (same surname and pin)'),
+    ('burst_people', 3.0, 'three or more different people applied through shared details within 3 days'),
+    ('device_multi_people', 1.0, 'several different people applied from one phone'),
+    ('rapid_fire', 1.5, 'different people applied minutes apart through the same details'),
+    ('family_device', -1.8, 'looks like one family sharing a phone (same surname and pin, applied far apart)'),
+    ('csc_terminal', -3.0, 'looks like a shared public web terminal used over many weeks'),
+    ('person_multi_kit', 2.6, 'the same person applied with several different bank accounts'),
+    ('person_burst', 1.5, 'the same person applied three or more times within a day'),
+    ('person_many_accts', 1.0, ''),
+    ('chain', 2.0, 'every phone, SIM and account is reused exactly twice, in a chain'),
+    ('high_amount', 0.8, 'the amounts asked for are unusually high'),
+    ('scattered_pins', 0.6, 'the people involved live in unrelated pin codes'),
+    ('name_variants', 1.2, 'the same name is spelt in several different ways'),
+]
+W = {k: w for k, w, _ in SCORE_RULES}
+WHY = {k: s for k, _, s in SCORE_RULES}
+
+SOFT_RULES = [
+    ('soft_base', -5.5, ''),
+    ('soft_people', 0.55, 'several unrelated people share one bank branch and one pin code'),
+    ('soft_high_amount', 2.0, 'they all ask for close to the maximum amount'),
+    ('soft_same_channel', 0.5, ''),
+    ('soft_dob_year', 1.2, 'their dates of birth cluster in one year'),
+    ('soft_regular', 1.0, 'they applied at regular intervals'),
+]
+W.update({k: w for k, w, _ in SOFT_RULES})
+WHY.update({k: s for k, _, s in SOFT_RULES})
+
+
+def group_features(idx, rows, person, ts, amt_q90):
+    f = defaultdict(float)
+    people = sorted({person[i] for i in idx})
+    n_people = len(people)
+    by_acct, by_dev, by_person_acct, by_person_dev, acct_ifsc = (defaultdict(set) for _ in range(5))
+    for i in idx:
+        r = rows[i]
+        by_acct[r['payout_account_hash']].add(person[i])
+        by_dev[r['device_id']].add(person[i])
+        by_person_acct[person[i]].add(r['payout_account_hash'])
+        by_person_dev[person[i]].add(r['device_id'])
+        acct_ifsc[r['payout_account_hash']].add(r['ifsc'].upper())
+    surname = lambda i: skeleton(name_tokens(rows[i]['name'])[1])
+    times = sorted(ts[i] for i in idx)
+    span_h = (times[-1] - times[0]).total_seconds() / 3600 if len(times) > 1 else 0.0
+    pins = {rows[i]['pin_code'] for i in idx}
+    surnames = {surname(i) for i in idx}
+    web = sum(rows[i]['channel'] == 'web' for i in idx) / len(idx)
+
+    max_acct_people = max(len(v) for v in by_acct.values())
+    if max_acct_people >= 2:
+        f['acct_multi_people'] = 1
+        f['acct_extra_people'] = min(max_acct_people - 2, 4)
+        if max_acct_people == 2 and len(surnames) == 1 and len(pins) == 1:
+            f['joint_account'] = 1
+    if any(len(v) > 1 for v in acct_ifsc.values()):
+        f['acct_multi_ifsc'] = 1
+    if n_people >= 3 and span_h <= 72:
+        f['burst_people'] = 1
+    if n_people >= 2 and len(idx) >= 3:
+        secs = [t.timestamp() for t in times]
+        if any(secs[j + 2] - secs[j] <= 2 * 3600 for j in range(len(secs) - 2)):
+            f['rapid_fire'] = 1
+    max_dev_people = max(len(v) for v in by_dev.values())
+    if max_dev_people >= 2:
+        f['device_multi_people'] = 1
+        if len(surnames) == 1 and len(pins) == 1 and span_h > 72:
+            f['family_device'] = 1
+        if web >= 0.7 and span_h > 24 * 14:
+            f['csc_terminal'] = 1
+    multi_kit = any(len(by_person_acct[p]) >= 3 or (len(by_person_acct[p]) >= 2 and len(by_person_dev[p]) >= 2)
+                    for p in people)
+    if multi_kit:
+        f['person_multi_kit'] = 1
+        f['person_many_accts'] = min(max(len(v) for v in by_person_acct.values()) - 2, 3)
+    if len(idx) >= 4 and n_people >= 4:
+        deg = defaultdict(int)
+        for i in idx:
+            for k in ('device_id', 'sim_hash', 'payout_account_hash'):
+                deg[(k, rows[i][k])] += 1
+        shared = [v for v in deg.values() if v > 1]
+        if shared and max(shared) == 2 and len(shared) >= len(idx) - 1:
+            f['chain'] = 1
+    by_p_times = defaultdict(list)
+    for i in idx:
+        by_p_times[person[i]].append(ts[i].timestamp())
+    for v in by_p_times.values():
+        v.sort()
+        if any(v[j + 2] - v[j] <= 86400 for j in range(len(v) - 2)):
+            f['person_burst'] = 1
+    amts = sorted(float(rows[i]['amount'] or 0) for i in idx)
+    if amts[len(amts) // 2] >= amt_q90:
+        f['high_amount'] = 1
+    if n_people >= 3 and len({p[:3] for p in pins}) >= max(3, 0.6 * n_people):
+        f['scattered_pins'] = 1
+    if n_people == 1 and len({rows[i]['name'].strip().lower() for i in idx}) >= 3:
+        f['name_variants'] = 1
+    return f
+
+
+def soft_features(idx, rows, person, ts, amt_q90):
+    f = defaultdict(float)
+    people = {person[i] for i in idx}
+    f['soft_people'] = min(len(people), 10)
+    amts = sorted(float(rows[i]['amount'] or 0) for i in idx)
+    if amts[len(amts) // 2] >= amt_q90:
+        f['soft_high_amount'] = 1
+    if len({rows[i]['channel'] for i in idx}) == 1:
+        f['soft_same_channel'] = 1
+    years = defaultdict(int)
+    for i in idx:
+        d = parse_date(rows[i]['dob'])
+        if d:
+            years[d.year] += 1
+    if years and max(years.values()) >= 0.6 * len(idx):
+        f['soft_dob_year'] = 1
+    times = sorted(ts[i] for i in idx)
+    gaps = [(b - a).total_seconds() for a, b in zip(times, times[1:])]
+    if len(gaps) >= 3:
+        m = sum(gaps) / len(gaps)
+        sd = math.sqrt(sum((g - m) ** 2 for g in gaps) / len(gaps))
+        if m > 0 and sd / m < 0.6:
+            f['soft_regular'] = 1
+    return f
+
+
+def logit(f, base):
+    return W[base] + sum(W[k] * v for k, v in f.items())
+
+
+def detect(rows):
+    """Return list of (fraud_score, ring_id, reasons) aligned with rows."""
+    n = len(rows)
+    for r in rows:
+        for k in ('device_id', 'sim_hash', 'payout_account_hash'):
+            r[k] = (r.get(k) or '').strip().lower()
+    person = resolve_people(rows)
+    ts = [parse_ts(r['ts']) for r in rows]
+    amts = sorted(float(r['amount'] or 0) for r in rows)
+    amt_q90 = amts[int(0.9 * (n - 1))] if amts else 0
+
+    uf = UF(n)
+    first = {}
+    for i, r in enumerate(rows):
+        for key in (('d', r['device_id']), ('s', r['sim_hash']), ('a', r['payout_account_hash']), ('p', person[i])):
+            if key in first:
+                uf.union(i, first[key])
+            else:
+                first[key] = i
+    comps = defaultdict(list)
+    for i in range(n):
+        comps[uf.find(i)].append(i)
+
+    score = [0.0] * n
+    ring = [''] * n
+    why = [''] * n
+    for root, idx in sorted(comps.items()):
+        if len(idx) < 2:
+            continue
+        f = group_features(idx, rows, person, ts, amt_q90)
+        s = sigmoid(logit(f, 'base'))
+        reasons = '; '.join(WHY[k] for k in sorted(f, key=lambda k: -W[k] * f[k]) if f[k] and WHY[k] and W[k] > 0)
+        for i in idx:
+            score[i] = s
+            why[i] = reasons
+            if s >= 0.5:
+                ring[i] = 'G%05d' % (root + 1)
+
+    # soft groups among applications not already in a confident hard group
+    soft = defaultdict(list)
+    for i, r in enumerate(rows):
+        if not ring[i]:
+            soft[(r['ifsc'].upper(), r['pin_code'])].append(i)
+    for (ifsc, pin), idx in sorted(soft.items()):
+        if len({person[i] for i in idx}) < 4:
+            continue
+        f = soft_features(idx, rows, person, ts, amt_q90)
+        s = sigmoid(logit(f, 'soft_base'))
+        reasons = '; '.join(WHY[k] for k in f if f[k] and WHY[k])
+        for i in idx:
+            if s > score[i]:
+                score[i] = s
+                why[i] = reasons
+                ring[i] = 'S%05d' % (min(idx) + 1) if s >= 0.5 else ''
+
+    # tiny deterministic tie-breaker so the 2% FPR threshold is not decided by ties
+    out = []
+    for i, r in enumerate(rows):
+        tb = 0.001 * min(float(r['amount'] or 0), 50000) / 50000
+        out.append((min(1.0, round(score[i] * 0.99 + tb, 6)), ring[i], why[i]))
+    return out
