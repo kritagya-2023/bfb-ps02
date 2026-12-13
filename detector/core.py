@@ -117,12 +117,23 @@ def dob_keys(d):
     return sorted(keys)
 
 
+FUZZY_WINDOW_DAYS = 7
+
+
 def resolve_people(rows):
-    """Return person id per row (union of rows judged to be the same person)."""
+    """Return person id per row (union of rows judged to be the same person).
+
+    An exact match (same first and last name after normalisation, same DOB) always links two rows. A fuzzy match
+    (spelling variant, initial, or DOB one day off / day-month swapped) links them only when the two applications
+    were made within FUZZY_WINDOW_DAYS of each other: two loose resemblances weeks apart are more likely two
+    different people (bug B3: "Shabana Nayak 1992-02-18" vs "Sabina Nayak 1992-02-17", 27 days apart).
+    """
     n = len(rows)
     uf = UF(n)
     toks = [name_tokens(r['name']) for r in rows]
     dobs = [parse_date(r['dob']) for r in rows]
+    ts = [parse_ts(r.get('ts', '')) for r in rows]
+    window = FUZZY_WINDOW_DAYS * 86400
     block = defaultdict(list)
     for i, d in enumerate(dobs):
         if d is not None:
@@ -130,7 +141,10 @@ def resolve_people(rows):
     for i in range(n):
         for k in dob_keys(dobs[i]):
             for j in block.get(k, ()):
-                if j > i and same_person(toks[i], toks[j]):
+                if j <= i or not same_person(toks[i], toks[j]):
+                    continue
+                exact = toks[i] == toks[j] and dobs[i] == dobs[j]
+                if exact or abs((ts[i] - ts[j]).total_seconds()) <= window:
                     uf.union(i, j)
     return [uf.find(i) for i in range(n)]
 

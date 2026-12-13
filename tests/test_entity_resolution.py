@@ -153,6 +153,34 @@ class TestResolvePeople(unittest.TestCase):
     def test_empty_input(self):
         self.assertEqual(resolve_people([]), [])
 
+    # ---- B3 regression tests (Task 2)
+    def test_b3_fuzzy_match_weeks_apart_is_not_merged(self):
+        rows = [{'name': 'Shabana Nayak', 'dob': '1992-02-18', 'ts': '2026-09-22T21:58:00'},
+                {'name': 'Sabina Nayak', 'dob': '1992-02-17', 'ts': '2026-10-19T19:35:00'}]
+        self.assertEqual(len(set(resolve_people(rows))), 2)
+
+    def test_b3_fuzzy_match_within_window_is_merged(self):
+        rows = [{'name': 'Ramesh Kalita', 'dob': '1994-03-11', 'ts': '2026-10-12T08:00:00'},
+                {'name': 'Ramesh Kalitaa', 'dob': '1994-03-12', 'ts': '2026-10-18T08:00:00'}]
+        self.assertEqual(len(set(resolve_people(rows))), 1)
+
+    def test_b3_fuzzy_match_just_outside_window_is_not_merged(self):
+        rows = [{'name': 'Ramesh Kalita', 'dob': '1994-03-11', 'ts': '2026-10-12T08:00:00'},
+                {'name': 'Ramesh Kalitaa', 'dob': '1994-03-12', 'ts': '2026-10-19T08:00:01'}]
+        self.assertEqual(len(set(resolve_people(rows))), 2)
+
+    def test_b3_exact_match_months_apart_is_merged(self):
+        # a genuine repeat borrower: identical name and DOB, two months apart
+        rows = [{'name': 'Vinod Yadav', 'dob': '1979-11-30', 'ts': '2026-09-05T11:00:00'},
+                {'name': 'VINOD YADAV', 'dob': '1979-11-30', 'ts': '2026-11-05T11:00:00'}]
+        self.assertEqual(len(set(resolve_people(rows))), 1)
+
+    def test_b3_organiser_ring_with_timestamps_is_one_person(self):
+        names = [('Ramesh Kalita', '1994-03-11'), ('Ramesh Kalitaa', '1994-03-12'), ('R. Kalita', '1994-03-11'),
+                 ('Ramesh K', '1994-03-12'), ('Rmesh Kalita', '1994-03-11')]
+        rows = [{'name': n, 'dob': d, 'ts': '2026-10-12T%02d:00:00' % (8 + 2 * i)} for i, (n, d) in enumerate(names)]
+        self.assertEqual(len(set(resolve_people(rows))), 1)
+
 
 if __name__ == '__main__':
     unittest.main()
