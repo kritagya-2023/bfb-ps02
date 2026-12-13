@@ -21,7 +21,8 @@ def read(p):
         return list(csv.DictReader(f))
 
 
-def evaluate(data, quiet=False):
+def evaluate(data, quiet=False, entry=None):
+    entry = entry or os.path.join(ROOT, 'run.py')
     labels = read(os.path.join(data, 'labels.csv'))
     fam_p = os.path.join(data, 'families.csv')
     fams = {r['ring_id']: r['family'] for r in read(fam_p)} if os.path.exists(fam_p) else {}
@@ -30,7 +31,7 @@ def evaluate(data, quiet=False):
         rings.setdefault(l['ring_id'], set()).add(l['application_id'])
     with tempfile.TemporaryDirectory() as d:
         out = os.path.join(d, 'scores.csv')
-        subprocess.run([sys.executable, os.path.join(ROOT, 'run.py'), '--input', os.path.join(data, 'applications.csv'),
+        subprocess.run([sys.executable, entry, '--input', os.path.join(data, 'applications.csv'),
                         '--output', out], check=True)
         rows = read(out)
     pred = [{'application_id': r['application_id'], 'fraud_score': float(r['fraud_score']), 'ring_id': r['ring_id']}
@@ -63,4 +64,6 @@ def evaluate(data, quiet=False):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', required=True)
-    evaluate(ap.parse_args().data)
+    ap.add_argument('--entry', help='path to the run.py to score (default: this repo\'s run.py)')
+    a = ap.parse_args()
+    evaluate(a.data, entry=a.entry)
