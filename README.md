@@ -48,7 +48,7 @@ python tools/ring_view.py --input testcases/applications.csv --labels testcases/
     --families eval/testcases_families.csv --out ring_view.html          # also shows the answer for test data
 ```
 
-Rebuild `report/memo.pdf` from its Markdown sources (needs pandoc and Chrome/Chromium; documentation only):
+Rebuild `report/memo.pdf` and `report/deck.pdf` from their sources (needs pandoc and Chrome/Chromium; documentation only):
 `sh report/build_pdfs.sh`.
 
 Run the tests: `python -m unittest discover tests -v` (see `tests/README.md`).

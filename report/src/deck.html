@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>PS-02 One Person, Many Phones</title>
+<style>
+@page { size: 1280px 720px; margin: 0; }
+*{box-sizing:border-box} html,body{margin:0;padding:0}
+body{font-family:"Noto Sans","Segoe UI",Roboto,Arial,sans-serif;color:#1d2430}
+.s{width:1280px;height:720px;padding:56px 72px;position:relative;overflow:hidden;break-after:page;background:#fff}
+.s:last-child{break-after:auto}
+.k{font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:#b3261e;font-weight:700;margin-bottom:10px}
+h1{font-size:54px;line-height:1.1;margin:0 0 18px;font-weight:750}
+h2{font-size:38px;line-height:1.15;margin:0 0 26px;font-weight:720}
+p,li{font-size:22px;line-height:1.45;margin:0 0 10px}
+ul{margin:0;padding-left:26px}
+.foot{position:absolute;left:72px;right:72px;bottom:28px;font-size:14px;color:#8a93a3;display:flex;justify-content:space-between}
+.big{display:flex;gap:22px;margin-top:34px}
+.big div{flex:1;background:#f4f6f9;border-radius:16px;padding:20px 22px}
+.big b{display:block;font-size:44px;line-height:1.1;color:#1d2430}
+.big span{font-size:17px;color:#5b6575}
+.cols{display:flex;gap:44px}.cols>div{flex:1}
+.card{border:1px solid #dde1e7;border-radius:14px;padding:18px 22px;margin-bottom:16px}
+.card h3{margin:0 0 6px;font-size:22px}.card p{font-size:18px;margin:0;color:#3a4352}
+table{border-collapse:collapse;width:100%;font-size:18px}
+th,td{padding:8px 12px;border-bottom:1px solid #e3e6eb;text-align:left}
+th{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:#5b6575;font-weight:650}
+td.n{font-variant-numeric:tabular-nums;text-align:right}th.n{text-align:right}
+.good{color:#0f7a5a;font-weight:700}.bad{color:#b3261e;font-weight:700}.mid{color:#a35b00;font-weight:700}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:10px;background:#fdecea;color:#b3261e;font-weight:650;margin-left:6px}
+img.rv{width:640px;border:1px solid #dde1e7;border-radius:12px;position:absolute;right:56px;top:120px}
+.narrow{width:470px}
+</style></head><body>
+
+<section class="s">
+  <div class="k">Build for Billions · PS-02</div>
+  <h1>One Person, Many Phones</h1>
+  <p style="font-size:26px;max-width:960px;color:#3a4352">Finding fraud rings in instant-loan sign-ups, while leaving families,
+  neighbours and village service-centre users alone, and showing an analyst why in one screen.</p>
+  <div class="big">
+    <div><b>0.3 s</b><span>to score 5,000 applications, one CPU core, no network</span></div>
+    <div><b>90-99</b><span>on the families we designed for (out of 100)</span></div>
+    <div><b>2 held-out tests</b><span>and an honest list of what we miss</span></div>
+    <div><b>14</b><span>attack families in our generator, each assumption sourced</span></div>
+  </div>
+  <div class="foot"><span>Team: Pratyush Kumar · Kritagya · Kshitiz Kumar Rai</span><span>Detector frozen at commit 73a9190</span></div>
+</section>
+
+<section class="s">
+  <div class="k">The problem</div>
+  <h2>A ring hides among honest people who share things too</h2>
+  <div class="cols">
+    <div>
+      <div class="card"><h3>Many people, one account</h3><p>RBI requires every loan to be paid into the borrower's own account, so unrelated borrowers sharing one is a strong signal.</p></div>
+      <div class="card"><h3>One person, many phones</h3><p>A stolen identity is reused from fresh phones with new SIMs and accounts, and the name is spelt differently each time.</p></div>
+      <div class="card"><h3>Nothing shared at all</h3><p>Accounts opened at one branch and pin code, near-maximum amounts, applying evenly over weeks.</p></div>
+    </div>
+    <div>
+      <div class="card"><h3>…but honest people share too</h3><p>Only 35% of Indian women own a smartphone (GSMA 2024): families share phones. 5.67 lakh village service centres put many villagers on one computer. Couples hold joint accounts.</p></div>
+      <div class="card"><h3>What the app may see</h3><p>Device, SIM, payout account, branch, pin, name, birth date, amount, time. No contacts, photos or location (RBI 2025 directions, Google Play policy).</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Every number and assumption is sourced in report/assumptions.md</span><span>2</span></div>
+</section>
+
+<section class="s">
+  <div class="k">How it works</div>
+  <h2>Link, score, explain</h2>
+  <div class="narrow">
+    <p><b>1. Same person?</b> Birth date matches (±1 day or day/month swapped), and the names match phonetically, by initials, or written the other way round.</p>
+    <p><b>2. Link</b> applications that share a phone, SIM, payout account or person. Public terminals and identifiers silent for over 3 weeks link nothing.</p>
+    <p><b>3. Score</b> each group with ~20 written rules: evidence of a ring, minus honest explanations (family, joint account, service centre).</p>
+    <p><b>4. Explain</b>: one screen per ring, readable in 30 seconds.</p>
+  </div>
+  <img class="rv" src="ring_view.png" alt="ring view screen">
+  <div class="foot"><span>python run.py · python tools/ring_view.py</span><span>3</span></div>
+</section>
+
+<section class="s">
+  <div class="k">Results</div>
+  <h2>Strong on what we designed for. Honest about the rest.</h2>
+  <div class="cols">
+    <div>
+      <table>
+        <tr><th>Families we built on</th><th class="n">Score</th></tr>
+        <tr><td>Our honest population, 4 datasets</td><td class="n good">98.1-99.7</td></tr>
+        <tr><td>A deliberately different population</td><td class="n good">90.6-94.2</td></tr>
+        <tr><td>Organisers' baseline on our test set</td><td class="n bad">17.9</td></tr>
+      </table>
+      <p style="font-size:17px;color:#5b6575;margin-top:14px">We wrote a rule for each of these families, so they are not held out.</p>
+    </div>
+    <div>
+      <table>
+        <tr><th>Held out</th><th class="n">Rings found</th></tr>
+        <tr><td>Leave one family out: payout mules</td><td class="n good">61 / 64</td></tr>
+        <tr><td>… daisy chain</td><td class="n good">63 / 64</td></tr>
+        <tr><td>… device farm</td><td class="n mid">49 / 64</td></tr>
+        <tr><td>… stolen identity reused</td><td class="n bad">0 / 64 <span class="tag">ranked high</span></td></tr>
+        <tr><td>… nothing shared (branch + pin)</td><td class="n bad">0 / 64</td></tr>
+        <tr><td>New after freeze: SIM-swap takeover</td><td class="n good">52 / 52</td></tr>
+        <tr><td>… forged IDs, rented accounts</td><td class="n bad">0 / 52 <span class="tag">ranked high</span></td></tr>
+        <tr><td>… local recruiter for villagers</td><td class="n bad">0 / 52</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="foot"><span>Leave-one-family-out: weights refitted without the held-out family; families after the freeze designed from public Indian fraud reports</span><span>4</span></div>
+</section>
+
+<section class="s">
+  <div class="k">What we miss, and what is next</div>
+  <h2>Every miss has a reason we can name</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>Local recruiters</b>: we chose not to flag neighbours sharing a phone, and this ring hides behind that choice.</li>
+        <li><b>Slow rings sharing only accounts</b>: we rank them but split them into fragments.</li>
+        <li><b>Rings nobody imagined that share nothing</b>: we catch them only because we designed one.</li>
+        <li><b>Rings at public terminals</b>: we protect villagers, and that hides some rings.</li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li><b>Next</b>: a narrow fix for local recruiters, tested against honest helpers; merging slow account-only fragments; scoring each application as it arrives.</li>
+        <li><b>Built with</b> Claude Code (Anthropic) under our direction; we reviewed and approved every step.</li>
+        <li>Standard library only · deterministic · reads only the input file.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Memo, results per family and sourced assumptions: report/memo.pdf</span><span>5</span></div>
+</section>
+</body></html>
