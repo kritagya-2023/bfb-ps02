@@ -63,6 +63,8 @@ used. In full:
   * Task 3: decided to integrate new data scenarios into the single existing generator rather than a separate one.
   * Task 6: asked for at least two ring-reconstruction approaches to be compared experimentally before any code, then
     chose approach B restricted to already-flagged fragments, with all fraud scores left unchanged.
+  * Task 7: asked for the honest-family false positives to be fixed with the fraud-ring evasion cost measured
+    alongside, before and after.
 
 | Team member | Role and contributions |
 | --- | --- |

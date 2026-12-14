@@ -165,6 +165,7 @@ SCORE_RULES = [
     ('rapid_fire', 1.5, 'different people applied minutes apart through the same details'),
     ('family_device', -1.8, 'looks like one family sharing a phone (same surname and pin, applied far apart)'),
     ('csc_terminal', -3.0, 'looks like a shared public web terminal used over many weeks'),
+    ('family_burst', -1.8, 'looks like one household applying together from one phone (same surname, pin)'),
     ('strangers_on_phone', 1.5, 'unrelated people used the same phone within a few days'),
     ('sim_multi_people', 1.0, 'several different people applied with one SIM (one mobile number)'),
     ('family_sim', -1.8, 'looks like one family sharing a mobile number (same surname and pin, applied far apart)'),
@@ -192,6 +193,7 @@ WHY.update({k: s for k, _, s in SOFT_RULES})
 
 
 STRANGER_WINDOW_DAYS = 3
+FAMILY_MAX_PEOPLE = 4           # Task 7: largest household that applies together from one phone
 
 
 def strangers_on_phone(idx, rows, person, ts):
@@ -253,6 +255,13 @@ def group_features(idx, rows, person, ts, amt_q90):
             f['family_device'] = 1
         if web >= 0.7 and span_h > 24 * 14:
             f['csc_terminal'] = 1
+    # Task 7: the burst counterpart of family_device. A household of 3-4 (one surname, one pin) applying together
+    # from one phone, each person once and into their own account, with no shared SIM. Larger groups, shared accounts
+    # or shared SIMs keep the full burst weight.
+    if (f.get('burst_people') and max_dev_people >= 2 and max(len(v) for v in by_sim.values()) < 2
+            and n_people <= FAMILY_MAX_PEOPLE and len(surnames) == 1 and len(pins) == 1 and max_acct_people < 2
+            and len(idx) == n_people):
+        f['family_burst'] = 1
     # Task 5 (phone rotation): two or more different people with different surnames on one phone within
     # STRANGER_WINDOW_DAYS. Public web terminals are left to csc_terminal; a family shares a surname.
     if max_dev_people >= 2 and strangers_on_phone(idx, rows, person, ts):

@@ -42,3 +42,7 @@ trigger the rule.
 scores and reasons are identical with and without the merge, and no application gains or loses a ring id; fragments
 in different weeks, at a different amount level, of a different size, linked by a different identifier, or below
 0.5 are not merged.
+
+`tests/test_family_burst.py` (Task 7): a family of 3 or 4 (one surname, one pin, own accounts) applying from one phone
+within two days gets no ring id; five people, a shared account, a shared SIM, different pin codes, different
+surnames, or a member applying twice still do.
