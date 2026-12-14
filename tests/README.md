@@ -56,3 +56,9 @@ households days apart, and households matching an amount that everyone in the fi
 `tests/test_name_formats.py` (Task 10): names are turned round using the whole file ("Reddy Deepa", "C. Ajay",
 "R. Kumar"), names written "First Last" are unchanged, a surname initial joins the matching surname, a household in
 mixed name formats is not a ring, and strangers in mixed formats are still flagged.
+
+`tests/test_local_shared_phone.py` (Task 11): three or more people with different surnames on one phone who all live
+in one district, each with their own SIM and account, get no ring id (a local helper's phone, or a household with a
+married-in member); strangers from different districts, a shared account or a shared SIM are still rings. Three
+older tests now give their strangers addresses in different districts, since strangers from one district are no
+longer a ring on their own.

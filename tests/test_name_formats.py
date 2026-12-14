@@ -57,7 +57,10 @@ class NameFormats(unittest.TestCase):
             self.assertEqual(rid, '')
 
     def test_strangers_in_mixed_formats_still_flagged(self):
-        for s, rid, why in run(on_phone(['Manoj Choudhury', 'Nair Deepa', 'K. Imran'])):
+        group = on_phone(['Manoj Choudhury', 'Nair Deepa', 'K. Imran'])
+        for r, pin in zip(group, ['781014', '842001', '221005']):    # three districts (Task 11)
+            r['pin_code'] = pin
+        for s, rid, why in run(group):
             self.assertIn('same phone within a few days', why)
             self.assertNotEqual(rid, '')
 

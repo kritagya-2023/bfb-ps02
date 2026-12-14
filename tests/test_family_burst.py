@@ -64,7 +64,10 @@ class FamilyBurst(unittest.TestCase):
         self.assert_flagged([member(k, hour=12 * k, pin='%d' % (781014 + k)) for k in range(3)])
 
     def test_different_surnames_are_not_a_household(self):
-        self.assert_flagged([member(k, hour=12 * k, surname=s) for k, s in enumerate(['Devi', 'Das', 'Ali'])])
+        # three surnames from three districts: strangers, not a household (one district would be Task 11's
+        # local_shared_phone, tested in test_local_shared_phone.py)
+        self.assert_flagged([member(k, hour=12 * k, surname=s, pin=p)
+                             for k, (s, p) in enumerate(zip(['Devi', 'Das', 'Ali'], ['781014', '842001', '221005']))])
 
     def test_member_applying_twice_is_not_a_household(self):
         grp = family(3)

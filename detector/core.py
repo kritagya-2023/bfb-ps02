@@ -219,6 +219,7 @@ SCORE_RULES = [
     ('csc_terminal', -3.0, 'looks like a shared public web terminal used over many weeks'),
     ('family_burst', -1.8, 'looks like one household applying together from one phone (same surname, pin)'),
     ('strangers_on_phone', 1.5, 'unrelated people used the same phone within a few days'),
+    ('local_shared_phone', -2.5, 'looks like a phone shared within one district (own SIMs and accounts)'),
     ('sim_multi_people', 1.0, 'several different people applied with one SIM (one mobile number)'),
     ('family_sim', -1.8, 'looks like one family sharing a mobile number (same surname and pin, applied far apart)'),
     ('person_multi_kit', 2.6, 'the same person applied with several different bank accounts'),
@@ -323,6 +324,12 @@ def group_features(idx, rows, person, ts, amt_q90):
         f['sim_multi_people'] = 1
         if len(surnames) == 1 and len(pins) == 1 and span_h > 72:
             f['family_sim'] = 1
+    # Task 11: unrelated people on one phone who all live in one district (same 3-digit pin prefix), each applying
+    # once with their own SIM and account: a household with a married-in member, or a local agent helping neighbours.
+    # A phone is in one place, so people from scattered districts on it stay suspicious (strangers_on_phone).
+    if (f.get('strangers_on_phone') and n_people >= 3 and len({p[:3] for p in pins}) == 1 and len(idx) == n_people
+            and max_acct_people < 2 and max_sim_people < 2):
+        f['local_shared_phone'] = 1
     multi_kit = any(len(by_person_acct[p]) >= 3 or (len(by_person_acct[p]) >= 2 and len(by_person_dev[p]) >= 2)
                     for p in people)
     if multi_kit:

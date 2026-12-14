@@ -47,6 +47,9 @@ Run the tests: `python -m unittest discover tests -v` (see `tests/README.md`).
   `eval/experiments/task8_household_cells_results.md`).
   Surnames for these household rules are read with each name turned the right way round using the whole file, so
   "Reddy Deepa" and "C. Ajay" count as Reddy and Choudhury family members (Task 10).
+  A phone used by 3+ people with different surnames who all live in one district (same 3-digit pin prefix), each
+  applying once with their own SIM and account, is discounted as a household with a married-in member or a local
+  helper's phone (Task 11, `eval/experiments/task11_local_shared_phone_results.md`).
 * `gen/generate.py`: the synthetic generator. Profile `default` (honest look-alikes plus five attack families) makes
   our submitted test set; profile `foreign` makes data under deliberately different assumptions, to measure how well
   the detector generalises (results in `eval/experiments/foreign_profile_results.md`).
@@ -84,6 +87,8 @@ used. In full:
     against the untuned honest families as well as the hard honest rows.
   * Task 9-10: asked for the household attack to become a generator family and part of the evaluation suite, and for
     the foreign name-format problem it exposed to be fixed and validated on both profiles.
+  * Task 11: let Claude choose the next improvement, on condition that it is evaluated on existing and new
+    scenarios, with before/after results and without significant regressions elsewhere.
 
 | Team member |
 | --- |

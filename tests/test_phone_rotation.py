@@ -31,8 +31,10 @@ def run(group):
 class PhoneRotation(unittest.TestCase):
     def test_rotation_pool_is_flagged(self):
         names = ['Ajay Kumar', 'Neha Das', 'Imran Ali', 'Pooja Yadav', 'Ravi Nair', 'Geeta Sahu']
-        grp = [app(n, '2026-10-%02dT%02d:00:00' % (5 + i // 3, 9 + i), 'PH%d' % (i % 2), dob='19%d-02-02' % (70 + i))
-               for i, n in enumerate(names)]
+        # unrelated people from different districts (Task 11)
+        pins = ['781001', '842001', '221005', '752010', '462003', '302012']
+        grp = [app(n, '2026-10-%02dT%02d:00:00' % (5 + i // 3, 9 + i), 'PH%d' % (i % 2), dob='19%d-02-02' % (70 + i),
+                   pin=pins[i]) for i, n in enumerate(names)]
         for s, rid, why in run(grp):
             self.assertGreaterEqual(s, 0.5)
             self.assertIn('same phone within a few days', why)
