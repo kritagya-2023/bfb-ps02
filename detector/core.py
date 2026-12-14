@@ -522,6 +522,57 @@ def link_household_cells(cells, rows, ts, all_amts):
     return [sorted(i for c in g for i in cells[c]) for g in groups.values() if len(g) > 1]
 
 
+HUB_MIN_PEOPLE = 5      # Task 13: an identifier used by this many people may be a public / placeholder value ...
+HUB_WINDOW_DAYS = 7     # ... if its busiest week holds
+HUB_MAX_SHARE = 0.5     # less than this share of them (rings come in bursts; public terminals do not)
+LINK_GAP_DAYS = 21      # Task 13: a shared identifier silent for longer than this no longer links applications
+
+
+def hub_identifiers(rows, person, ts):
+    """Task 13: device / SIM / account values that do not identify a group: used by >= HUB_MIN_PEOPLE different
+    people, fewer than HUB_MAX_SHARE of whom appear in any HUB_WINDOW_DAYS window. A cyber-cafe terminal, a
+    placeholder id ("0000", "NA") or a web channel with no real SIM looks like this; every ring identifier in our
+    generators is used in a burst (busiest week >= 57% of its people, honest hubs <= 43%)."""
+    by = defaultdict(list)
+    for i, r in enumerate(rows):
+        for key in (('d', r['device_id']), ('s', r['sim_hash']), ('a', r['payout_account_hash'])):
+            by[key].append(i)
+    hubs = set()
+    for key, idx in by.items():
+        people = {person[i] for i in idx}
+        if len(people) < HUB_MIN_PEOPLE:
+            continue
+        ev = sorted((ts[i], person[i]) for i in idx)
+        busiest, lo = 0, 0
+        for hi in range(len(ev)):
+            while (ev[hi][0] - ev[lo][0]).days >= HUB_WINDOW_DAYS:
+                lo += 1
+            busiest = max(busiest, len({p for _, p in ev[lo:hi + 1]}))
+        if busiest < HUB_MAX_SHARE * len(people):
+            hubs.add(key)
+    return hubs
+
+
+def link_keys(rows, person, ts):
+    """(row, key) pairs that union-find joins on. Task 13: blank and hub identifiers (hub_identifiers) link nothing,
+    and a device / SIM / account starts a new key after a silence of more than LINK_GAP_DAYS (a second-hand phone,
+    or a ring member's family using the same phone weeks later). The resolved person always links."""
+    hubs = hub_identifiers(rows, person, ts)
+    last, seg = {}, defaultdict(int)
+    out = []
+    for i in sorted(range(len(rows)), key=lambda i: (ts[i], i)):
+        r = rows[i]
+        for key in (('d', r['device_id']), ('s', r['sim_hash']), ('a', r['payout_account_hash'])):
+            if not key[1] or key in hubs:
+                continue
+            if key in last and (ts[i] - last[key]).total_seconds() > LINK_GAP_DAYS * 86400:
+                seg[key] += 1
+            last[key] = ts[i]
+            out.append((i, key + (seg[key],)))
+        out.append((i, ('p', person[i])))
+    return out
+
+
 def detect(rows):
     """Return list of (fraud_score, ring_id, reasons) aligned with rows."""
     n = len(rows)
@@ -538,13 +589,12 @@ def detect(rows):
     amt_q90 = amts[int(0.9 * (n - 1))] if amts else 0
 
     uf = UF(n)
-    first = {}
-    for i, r in enumerate(rows):
-        for key in (('d', r['device_id']), ('s', r['sim_hash']), ('a', r['payout_account_hash']), ('p', person[i])):
-            if key in first:
-                uf.union(i, first[key])
-            else:
-                first[key] = i
+    first_row = {}
+    for i, key in link_keys(rows, person, ts):
+        if key in first_row:
+            uf.union(i, first_row[key])
+        else:
+            first_row[key] = i
     comps = defaultdict(list)
     for i in range(n):
         comps[uf.find(i)].append(i)

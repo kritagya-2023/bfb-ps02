@@ -68,3 +68,7 @@ flagged; two at once, three in different weeks, or three in different districts 
 household with a member written "Ramesh Y." does not count as a stranger phone (surname-initial fix).
 `tests/test_name_formats.py` also checks that "Y.", "W.", "Z.", "Q." and "P." join Yadav, Wani, Zaidi, Qureshi and
 Phukan.
+
+`tests/test_hub_identifiers.py` (Task 13): a public web terminal or a placeholder SIM shared by many people over weeks
+does not glue a ring to them, a phone reused by family weeks later does not join the ring, blank ids link nothing,
+and a device farm (many people on one handset in a day) is still one ring.

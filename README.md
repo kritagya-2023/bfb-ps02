@@ -52,6 +52,9 @@ Run the tests: `python -m unittest discover tests -v` (see `tests/README.md`).
   helper's phone (Task 11, `eval/experiments/task11_local_shared_phone_results.md`), unless 3 or more such phones
   are active in that district at the same time, which is how a phone-rotation ring with local addresses looks
   (Task 12, `eval/experiments/task12_busy_district_results.md`).
+  Identifiers that many unrelated people use steadily over time (a cyber-cafe terminal, a placeholder id) link
+  nothing, and an identifier silent for more than three weeks starts afresh, so one shared value cannot glue a ring
+  to honest strangers (Task 13, `eval/experiments/task13_hub_identifiers_results.md`).
 * `gen/generate.py`: the synthetic generator. Profile `default` (honest look-alikes plus five attack families) makes
   our submitted test set; profile `foreign` makes data under deliberately different assumptions, to measure how well
   the detector generalises (results in `eval/experiments/foreign_profile_results.md`).
@@ -93,6 +96,8 @@ used. In full:
     scenarios, with before/after results and without significant regressions elsewhere.
   * Task 12: asked for the one-district rotation trade-off of Task 11 to be investigated before approving it, chose
     the busy-district guard over the household-only alternative, and asked for the surname-initial fix with it.
+  * Task 13: asked for the most important remaining weakness to be found and fixed, compared against the current
+    baseline on existing and stress-test scenarios.
 
 | Team member |
 | --- |
