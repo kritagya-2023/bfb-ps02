@@ -84,3 +84,6 @@ no weight.
 `tests/test_generator.py` also checks that the three post-freeze families (id_pack_mules, kyc_rental_agent,
 sim_swap_takeover) pass the checker's validation in both honest populations and have their documented shape, that
 `testcases/` is exactly what its README command produces, and that the old seed-7 default test set is unchanged.
+
+`tests/test_ring_view.py` (submission preparation): the analyst ring view gives every flagged ring its own screen,
+fetches nothing from the network, writes the same bytes for the same input, and escapes names.
