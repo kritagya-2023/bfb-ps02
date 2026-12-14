@@ -28,3 +28,6 @@ Known bugs are kept as `@unittest.expectedFailure` tests so they stay visible un
 `tests/test_generator.py` checks that both profiles pass the organisers' validation, are deterministic, that the
 foreign profile produces all five of its families, and that the default profile still reproduces the committed
 `testcases/` byte for byte.
+
+`tests/test_sim_feature.py` (Task 4): three strangers on one SIM in a burst are flagged; a household sharing a number
+weeks apart, a recycled number months apart, and one person reusing their own SIM are not.

@@ -165,6 +165,8 @@ SCORE_RULES = [
     ('rapid_fire', 1.5, 'different people applied minutes apart through the same details'),
     ('family_device', -1.8, 'looks like one family sharing a phone (same surname and pin, applied far apart)'),
     ('csc_terminal', -3.0, 'looks like a shared public web terminal used over many weeks'),
+    ('sim_multi_people', 1.0, 'several different people applied with one SIM (one mobile number)'),
+    ('family_sim', -1.8, 'looks like one family sharing a mobile number (same surname and pin, applied far apart)'),
     ('person_multi_kit', 2.6, 'the same person applied with several different bank accounts'),
     ('person_burst', 1.5, 'the same person applied three or more times within a day'),
     ('person_many_accts', 1.0, ''),
@@ -192,11 +194,12 @@ def group_features(idx, rows, person, ts, amt_q90):
     f = defaultdict(float)
     people = sorted({person[i] for i in idx})
     n_people = len(people)
-    by_acct, by_dev, by_person_acct, by_person_dev, acct_ifsc = (defaultdict(set) for _ in range(5))
+    by_acct, by_dev, by_sim, by_person_acct, by_person_dev, acct_ifsc = (defaultdict(set) for _ in range(6))
     for i in idx:
         r = rows[i]
         by_acct[r['payout_account_hash']].add(person[i])
         by_dev[r['device_id']].add(person[i])
+        by_sim[r['sim_hash']].add(person[i])
         by_person_acct[person[i]].add(r['payout_account_hash'])
         by_person_dev[person[i]].add(r['device_id'])
         acct_ifsc[r['payout_account_hash']].add(r['ifsc'].upper())
@@ -228,6 +231,12 @@ def group_features(idx, rows, person, ts, amt_q90):
             f['family_device'] = 1
         if web >= 0.7 and span_h > 24 * 14:
             f['csc_terminal'] = 1
+    # Task 4: the SIM counterpart of the device rule above (no CSC discount: a public web terminal has no shared SIM)
+    max_sim_people = max(len(v) for v in by_sim.values())
+    if max_sim_people >= 2:
+        f['sim_multi_people'] = 1
+        if len(surnames) == 1 and len(pins) == 1 and span_h > 72:
+            f['family_sim'] = 1
     multi_kit = any(len(by_person_acct[p]) >= 3 or (len(by_person_acct[p]) >= 2 and len(by_person_dev[p]) >= 2)
                     for p in people)
     if multi_kit:
