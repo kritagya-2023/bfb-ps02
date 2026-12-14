@@ -14,9 +14,11 @@ Known bugs are kept as `@unittest.expectedFailure` tests so they stay visible un
 ## Known bugs (open)
 
 * **B1** `skeleton()` rewrites w→v before its ow→au rule (expected-failure test). Low impact: the one-edit fallback still matches.
-* **B2** a payout-mule ring paying into two accounts is reported as two clusters. Not fixed on purpose: the merge rules
-  tried in `eval/experiments/b2_merge_experiment.py` help on our own generator but cause many false merges when
-  branch codes are concentrated (see the Task 2 report).
+* **B2** a payout-mule ring paying into two accounts is reported as two clusters. The branch-code merge tried in
+  `eval/experiments/b2_merge_experiment.py` was rejected (false merges when branch codes are concentrated). Task 6
+  now merges such fragments when both are already flagged and active in the same week with the same shape; fragments
+  that are weak, or spread over more than 7 days, are still reported apart. Two rings of the same family running in
+  the same week can be merged by mistake (4 of 64 merges in the Task 6 evaluation).
 
 ## Fixed
 
@@ -35,3 +37,8 @@ weeks apart, a recycled number months apart, and one person reusing their own SI
 `tests/test_phone_rotation.py` (Task 5): a pool of two phones rotated among six strangers is flagged; two strangers
 in one week raise the score but are not a ring; a family, a second-hand phone weeks apart and a web terminal do not
 trigger the rule.
+
+`tests/test_ring_reconstruction.py` (Task 6): three co-timed mule fragments of the same shape get one ring id; fraud
+scores and reasons are identical with and without the merge, and no application gains or loses a ring id; fragments
+in different weeks, at a different amount level, of a different size, linked by a different identifier, or below
+0.5 are not merged.

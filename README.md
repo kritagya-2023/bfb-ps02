@@ -31,7 +31,9 @@ Run the tests: `python -m unittest discover tests -v` (see `tests/README.md`).
 
 * `detector/core.py`: entity resolution (when are two applications the same person), a union-find graph over shared
   device / SIM / payout account / person, a second pass for rings that share no identifier (same branch and pin),
-  and an interpretable score. Every rule and its weight is listed in `SCORE_RULES`.
+  and an interpretable score. Every rule and its weight is listed in `SCORE_RULES`. A last step gives one ring id to
+  flagged fragments of the same ring that union-find keeps apart (active in the same week, same kind of shared
+  identifier, same shape); it changes ring ids only, never scores (`eval/experiments/task6_ring_reconstruction_results.md`).
 * `gen/generate.py`: the synthetic generator. Profile `default` (honest look-alikes plus five attack families) makes
   our submitted test set; profile `foreign` makes data under deliberately different assumptions, to measure how well
   the detector generalises (results in `eval/experiments/foreign_profile_results.md`).
@@ -59,6 +61,8 @@ used. In full:
   * Task 2: accepted the B3 fix only "subject to regression testing"; asked for the B2 cluster-merge rule to be
     evaluated for false merges first, and rejected it after the evaluation showed it does not generalise.
   * Task 3: decided to integrate new data scenarios into the single existing generator rather than a separate one.
+  * Task 6: asked for at least two ring-reconstruction approaches to be compared experimentally before any code, then
+    chose approach B restricted to already-flagged fragments, with all fraud scores left unchanged.
 
 | Team member | Role and contributions |
 | --- | --- |

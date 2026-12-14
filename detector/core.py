@@ -323,6 +323,70 @@ def logit(f, base):
     return W[base] + sum(W[k] * v for k, v in f.items())
 
 
+# ---------------------------------------------------------------- Task 6: ring reconstruction (approach B)
+# A ring whose members never share an identifier across sub-groups (e.g. a mule ring paying into 3-4 accounts) is
+# split by union-find into several *fragments*. Two fragments that are each already flagged (score >= 0.5) are given
+# one ring id when they are active at the same time AND look alike. This changes ring ids only, never scores.
+MERGE_MAX_SPAN_H = 168          # both fragments active for at most 7 days
+MERGE_MIN_OVERLAP = 0.6         # overlap of the two activity windows, as a share of the shorter one
+MERGE_RATIOS = {'size': (0.5, 2), 'span': (0.5, 2), 'gap': (0.4, 2.5), 'amount': (0.33, 3)}
+MERGE_MAX_WEB_DIFF = 0.5
+
+
+def fragment_profile(idx, rows, person, ts):
+    """Activity window, linking identifier types and shape of one hard component (>= 2 applications)."""
+    t = sorted(ts[i] for i in idx)
+    link = set()
+    for key, code in (('payout_account_hash', 'a'), ('device_id', 'd'), ('sim_hash', 's')):
+        g = defaultdict(set)
+        for i in idx:
+            g[rows[i][key]].add(person[i])
+        if any(len(v) > 1 for v in g.values()):
+            link.add(code)
+    gaps = [(b - a).total_seconds() for a, b in zip(t, t[1:])]
+    amts = sorted(float(rows[i]['amount'] or 0) for i in idx)
+    return {'t0': t[0], 't1': t[-1], 'link': link, 'n': len(idx), 'gap': sum(gaps) / len(gaps),
+            'amt': amts[len(amts) // 2], 'web': sum(rows[i]['channel'] == 'web' for i in idx) / len(idx)}
+
+
+def _span_h(f):
+    return max(1.0, (f['t1'] - f['t0']).total_seconds() / 3600)
+
+
+def fragments_belong_together(a, b):
+    """Approach B: co-burst (same window, same kind of shared identifier) plus a matching shape fingerprint."""
+    def within(x, lim):
+        return lim[0] <= x <= lim[1]
+    overlap = max(0.0, (min(a['t1'], b['t1']) - max(a['t0'], b['t0'])).total_seconds() / 3600)
+    return (_span_h(a) <= MERGE_MAX_SPAN_H and _span_h(b) <= MERGE_MAX_SPAN_H and bool(a['link'] & b['link'])
+            and overlap / min(_span_h(a), _span_h(b)) >= MERGE_MIN_OVERLAP
+            and within(a['n'] / b['n'], MERGE_RATIOS['size'])
+            and within(_span_h(a) / _span_h(b), MERGE_RATIOS['span'])
+            and within(max(a['gap'], 60) / max(b['gap'], 60), MERGE_RATIOS['gap'])
+            and within(max(a['amt'], 1) / max(b['amt'], 1), MERGE_RATIOS['amount'])
+            and abs(a['web'] - b['web']) <= MERGE_MAX_WEB_DIFF)
+
+
+def merge_flagged_fragments(flagged, rows, person, ts):
+    """flagged: {root: idx} of hard components scoring >= 0.5. Returns lists of row indices to share one ring id."""
+    keys = sorted(flagged)
+    prof = {k: fragment_profile(flagged[k], rows, person, ts) for k in keys}
+    parent = {k: k for k in keys}
+
+    def find(x):
+        while parent[x] != x:
+            x = parent[x]
+        return x
+    for x in range(len(keys)):
+        for y in range(x + 1, len(keys)):
+            if fragments_belong_together(prof[keys[x]], prof[keys[y]]):
+                parent[find(keys[y])] = find(keys[x])
+    groups = defaultdict(list)
+    for k in keys:
+        groups[find(k)].append(k)
+    return [sorted(i for k in g for i in flagged[k]) for g in groups.values() if len(g) > 1]
+
+
 def detect(rows):
     """Return list of (fraud_score, ring_id, reasons) aligned with rows."""
     n = len(rows)
@@ -349,6 +413,7 @@ def detect(rows):
     score = [0.0] * n
     ring = [''] * n
     why = [''] * n
+    flagged = {}
     for root, idx in sorted(comps.items()):
         if len(idx) < 2:
             continue
@@ -360,6 +425,8 @@ def detect(rows):
             why[i] = reasons
             if s >= 0.5:
                 ring[i] = 'G%05d' % (root + 1)
+        if s >= 0.5:
+            flagged[root] = idx
 
     # soft groups among applications not already in a confident hard group
     soft = defaultdict(list)
@@ -377,6 +444,11 @@ def detect(rows):
                 score[i] = s
                 why[i] = reasons
                 ring[i] = 'S%05d' % (min(idx) + 1) if s >= 0.5 else ''
+
+    # Task 6: one ring id for flagged fragments that belong together (ring ids only; scores are not touched)
+    for idx in merge_flagged_fragments(flagged, rows, person, ts):
+        for i in idx:
+            ring[i] = 'M%05d' % (idx[0] + 1)
 
     # tiny deterministic tie-breaker so the 2% FPR threshold is not decided by ties
     out = []
