@@ -49,7 +49,9 @@ Run the tests: `python -m unittest discover tests -v` (see `tests/README.md`).
   "Reddy Deepa" and "C. Ajay" count as Reddy and Choudhury family members (Task 10).
   A phone used by 3+ people with different surnames who all live in one district (same 3-digit pin prefix), each
   applying once with their own SIM and account, is discounted as a household with a married-in member or a local
-  helper's phone (Task 11, `eval/experiments/task11_local_shared_phone_results.md`).
+  helper's phone (Task 11, `eval/experiments/task11_local_shared_phone_results.md`), unless 3 or more such phones
+  are active in that district at the same time, which is how a phone-rotation ring with local addresses looks
+  (Task 12, `eval/experiments/task12_busy_district_results.md`).
 * `gen/generate.py`: the synthetic generator. Profile `default` (honest look-alikes plus five attack families) makes
   our submitted test set; profile `foreign` makes data under deliberately different assumptions, to measure how well
   the detector generalises (results in `eval/experiments/foreign_profile_results.md`).
@@ -89,6 +91,8 @@ used. In full:
     the foreign name-format problem it exposed to be fixed and validated on both profiles.
   * Task 11: let Claude choose the next improvement, on condition that it is evaluated on existing and new
     scenarios, with before/after results and without significant regressions elsewhere.
+  * Task 12: asked for the one-district rotation trade-off of Task 11 to be investigated before approving it, chose
+    the busy-district guard over the household-only alternative, and asked for the surname-initial fix with it.
 
 | Team member |
 | --- |

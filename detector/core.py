@@ -84,9 +84,11 @@ def orient_names(rows):
 def surname_set(names):
     """Distinct surnames among (first, last) pairs; an initial ("C.") joins a full surname with that first letter."""
     full = {skeleton(t[1]) for t in names if len(t[1]) > 1}
+    # Task 12: compare the initial with the surname as written, not with its skeleton ("yadav" -> "idv")
+    first_letters = {t[1][0] for t in names if len(t[1]) > 1}
     out = set(full)
     for t in names:
-        if len(t[1]) == 1 and not any(f.startswith(t[1]) for f in full):
+        if len(t[1]) == 1 and t[1] not in first_letters:
             out.add(t[1])
         elif not t[1]:
             out.add('')
@@ -247,6 +249,7 @@ WHY.update({k: s for k, _, s in SOFT_RULES})
 
 STRANGER_WINDOW_DAYS = 3
 FAMILY_MAX_PEOPLE = 4           # Task 7: largest household that applies together from one phone
+BUSY_DISTRICT_PHONES = 2        # Task 12: other local stranger phones active at once that withdraw the discount
 
 
 def strangers_on_phone(idx, rows, person, ts):
@@ -267,7 +270,28 @@ def strangers_on_phone(idx, rows, person, ts):
     return False
 
 
-def group_features(idx, rows, person, ts, amt_q90):
+def busy_districts(comps, rows, person, ts):
+    """Task 12: roots of groups that are 'local stranger phones' (strangers_on_phone, every pin in one 3-digit
+    district) while at least BUSY_DISTRICT_PHONES other such phones in the same district are active over
+    overlapping days. One helper's phone in a district is common; a pool of phones used by strangers from one
+    district at the same time is how a phone-rotation ring with local addresses looks."""
+    by_district = defaultdict(list)
+    for root, idx in sorted(comps.items()):
+        if len(idx) < 2:
+            continue
+        districts = {rows[i]['pin_code'][:3] for i in idx}
+        if len(districts) == 1 and strangers_on_phone(idx, rows, person, ts):
+            t = [ts[i] for i in idx]
+            by_district[districts.pop()].append((root, min(t), max(t)))
+    busy = set()
+    for phones in by_district.values():
+        for root, t0, t1 in phones:
+            if sum(1 for r2, u0, u1 in phones if r2 != root and u0 <= t1 and u1 >= t0) >= BUSY_DISTRICT_PHONES:
+                busy.add(root)
+    return busy
+
+
+def group_features(idx, rows, person, ts, amt_q90, busy_district=False):
     f = defaultdict(float)
     people = sorted({person[i] for i in idx})
     n_people = len(people)
@@ -327,8 +351,9 @@ def group_features(idx, rows, person, ts, amt_q90):
     # Task 11: unrelated people on one phone who all live in one district (same 3-digit pin prefix), each applying
     # once with their own SIM and account: a household with a married-in member, or a local agent helping neighbours.
     # A phone is in one place, so people from scattered districts on it stay suspicious (strangers_on_phone).
+    # Task 12: no discount while the district is busy with other such phones at the same time (busy_districts).
     if (f.get('strangers_on_phone') and n_people >= 3 and len({p[:3] for p in pins}) == 1 and len(idx) == n_people
-            and max_acct_people < 2 and max_sim_people < 2):
+            and max_acct_people < 2 and max_sim_people < 2 and not busy_district):
         f['local_shared_phone'] = 1
     multi_kit = any(len(by_person_acct[p]) >= 3 or (len(by_person_acct[p]) >= 2 and len(by_person_dev[p]) >= 2)
                     for p in people)
@@ -529,10 +554,11 @@ def detect(rows):
     why = [''] * n
     flagged = {}
     cells = []
+    busy = busy_districts(comps, rows, person, ts)
     for root, idx in sorted(comps.items()):
         if len(idx) < 2:
             continue
-        f = group_features(idx, rows, person, ts, amt_q90)
+        f = group_features(idx, rows, person, ts, amt_q90, busy_district=root in busy)
         s = sigmoid(logit(f, 'base'))
         reasons = '; '.join(WHY[k] for k in sorted(f, key=lambda k: -W[k] * f[k]) if f[k] and WHY[k] and W[k] > 0)
         for i in idx:

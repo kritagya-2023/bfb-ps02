@@ -48,6 +48,12 @@ class NameFormats(unittest.TestCase):
         self.assertEqual(len(C.surname_set([('manoj', 'choudhury'), ('ajay', 'c')])), 1)
         self.assertEqual(len(C.surname_set([('manoj', 'choudhury'), ('ajay', 'k')])), 2)
 
+    def test_initial_matches_surname_as_written(self):
+        # Task 12: the skeleton of "yadav" is "idv", so the initial is compared with the written first letter
+        for full, initial in [('yadav', 'y'), ('wani', 'w'), ('zaidi', 'z'), ('qureshi', 'q'), ('phukan', 'p')]:
+            self.assertEqual(len(C.surname_set([('anil', full), ('ramesh', initial)])), 1, full)
+        self.assertEqual(len(C.surname_set([('anil', 'iyer'), ('ramesh', 'y')])), 2)
+
     def test_household_in_mixed_formats_is_not_a_ring(self):
         for s, rid, why in run(on_phone(['Manoj Choudhury', 'Sangeeta Choudhury', 'C. Ajay'])):
             self.assertLess(s, 0.5)

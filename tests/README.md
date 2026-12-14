@@ -62,3 +62,9 @@ in one district, each with their own SIM and account, get no ring id (a local he
 married-in member); strangers from different districts, a shared account or a shared SIM are still rings. Three
 older tests now give their strangers addresses in different districts, since strangers from one district are no
 longer a ring on their own.
+
+`tests/test_busy_district.py` (Task 12): three local stranger phones active in one district at the same time are
+flagged; two at once, three in different weeks, or three in different districts keep the Task 11 discount; and a
+household with a member written "Ramesh Y." does not count as a stranger phone (surname-initial fix).
+`tests/test_name_formats.py` also checks that "Y.", "W.", "Z.", "Q." and "P." join Yadav, Wani, Zaidi, Qureshi and
+Phukan.
