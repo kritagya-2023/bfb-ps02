@@ -22,3 +22,9 @@ Known bugs are kept as `@unittest.expectedFailure` tests so they stay visible un
 
 * **B3** (Task 2) fuzzy same-person matches (spelling variant or DOB ±1 day) now only link applications made within
   7 days of each other; exact name+DOB matches still link at any distance.
+
+## Generator tests
+
+`tests/test_generator.py` checks that both profiles pass the organisers' validation, are deterministic, that the
+foreign profile produces all five of its families, and that the default profile still reproduces the committed
+`testcases/` byte for byte.

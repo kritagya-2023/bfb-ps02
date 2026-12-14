@@ -19,9 +19,25 @@ Attack families (labelled), each a different evasion style:
   sleeper_branch   no shared identifiers at all; mule accounts opened at one branch, one pin, near-max amounts,
                    evenly spaced over weeks (the hard family: only attribute similarity gives it away)
 
+Profile "foreign" (--profile foreign) changes the assumptions on purpose, to test whether a detector tuned on the
+default profile generalises (Task 3). Honest population:
+  * branches drawn from a small pool of 40 IFSCs (Zipf-weighted), so unrelated people often share a branch
+  * second-hand phones: one device id used by two unrelated people 30-80 days apart
+  * one person with two payout accounts (e.g. Jan Dhan + salary account), weeks apart
+  * SIM churn: one person, one phone, three SIMs over the window
+  * continuous loan amounts, South-Indian initial-first names ("K. Ramesh") and swapped name order
+Attack families (foreign profile only):
+  mule_slow          8-16 people paying into 3-4 mule accounts at different branches, over 2-5 days
+  device_rotation    a pool of 3-5 phones used at random by unrelated names, fresh SIM and account each, over a week
+  sim_recycler       2 SIMs reused by 6-10 identities, each on a new phone, over 3 days
+  org_sample_style   the two patterns in the organisers' sample: one payout account with a different IFSC on every
+                     row, or one phone with fresh SIMs and spelling/DOB variants of one name
+  big_ring           20-40 members drawing at random from pools of 6 phones, 10 SIMs and 5 accounts, over 10 days
+
 Usage:
   python gen/generate.py --out testcases --seed 7
   python gen/generate.py --out /tmp/d --seed 11 --families payout_mule,device_farm --style 2
+  python gen/generate.py --out /tmp/f --seed 101 --profile foreign
 """
 import argparse
 import csv
@@ -31,6 +47,7 @@ import os
 import random
 
 FAMILIES = ['payout_mule', 'device_farm', 'daisy_chain', 'identity_reuse', 'sleeper_branch']
+FOREIGN_FAMILIES = ['mule_slow', 'device_rotation', 'sim_recycler', 'org_sample_style', 'big_ring']
 
 FIRST = ['Aarav', 'Ajay', 'Amit', 'Anil', 'Arjun', 'Bikash', 'Deepak', 'Dilip', 'Gaurav', 'Hemant', 'Imran', 'Irfan',
          'Jitendra', 'Karan', 'Manoj', 'Mohammed', 'Mukesh', 'Naveen', 'Pankaj', 'Pradeep', 'Rahul', 'Rajesh', 'Ramesh',
@@ -59,9 +76,14 @@ VARIANTS = {'Mohammed': ['Mohd', 'Md', 'Mohammad', 'Muhammad'], 'Lakshmi': ['Lax
 
 
 class Gen:
-    def __init__(self, seed, style):
+    def __init__(self, seed, style, profile='default'):
         self.r = random.Random(seed)
         self.style = style
+        self.profile = profile
+        if profile == 'foreign':
+            # a small, fixed pool of branches; rank k drawn with weight 1/(k+1) (Zipf-like)
+            self.branches = ['%s0%06d' % (self.r.choice(BANKS), self.r.randint(1000, 999999)) for _ in range(40)]
+            self.branch_w = [1.0 / (k + 1) for k in range(40)]
         self.n = 0
         self.rows = []
         self.labels = []
@@ -85,15 +107,27 @@ class Gen:
         return (prefix or self.r.choice(PIN_PREFIX)) + '%03d' % self.r.randint(1, 60)
 
     def ifsc(self, bank=None):
+        if self.profile == 'foreign' and bank is None:
+            return self.r.choices(self.branches, self.branch_w)[0]
         return (bank or self.r.choice(BANKS)) + '0' + '%06d' % self.r.randint(1000, 999999)
 
     def name(self, last=None):
+        if self.profile == 'foreign':
+            f, l = self.r.choice(FIRST), last or self.r.choice(LAST)
+            k = self.r.random()
+            if k < 0.2:
+                return '%s. %s' % (l[0], f)          # South-Indian initial-first style
+            if k < 0.3:
+                return '%s %s' % (l, f)              # surname first
+            return '%s %s' % (f, l)
         return '%s %s' % (self.r.choice(FIRST), last or self.r.choice(LAST))
 
     def dob(self, lo=1966, hi=2006):
         return dt.date(self.r.randint(lo, hi), self.r.randint(1, 12), self.r.randint(1, 28))
 
     def amount(self):
+        if self.profile == 'foreign':
+            return int(min(50000, max(1000, round(self.r.lognormvariate(8.8, 0.8), -2))))
         return self.r.choices(AMOUNTS, AMT_W)[0]
 
     def channel(self):
@@ -165,8 +199,107 @@ class Gen:
             else:
                 self.apply(self.person())
 
+    def honest_foreign(self, target):
+        r = self.r
+        while self.n < target:
+            k = r.random()
+            if k < 0.08:      # second-hand phone: two unrelated people, one device id, 30-80 days apart
+                a, b = self.person(), self.person()
+                b['dev'] = a['dev']
+                d0 = r.uniform(0, DAYS - 80)
+                self.apply(a, self.ts(d0))
+                self.apply(b, self.ts(d0 + r.uniform(30, 80)))
+            elif k < 0.14:    # one person, two payout accounts, weeks apart
+                p = self.person()
+                d0 = r.uniform(0, DAYS - 40)
+                self.apply(p, self.ts(d0))
+                p['acc'], p['ifsc'] = self.acct(), self.ifsc()
+                self.apply(p, self.ts(d0 + r.uniform(14, 40)))
+            elif k < 0.19:    # SIM churn: one phone, three SIMs
+                p = self.person()
+                d0 = r.uniform(0, DAYS - 60)
+                for j in range(3):
+                    p['sim'] = self.sim()
+                    self.apply(p, self.ts(d0 + j * r.uniform(15, 29)))
+            elif k < 0.24:    # repeat borrower
+                p = self.person()
+                d0 = r.uniform(0, 40)
+                for j in range(r.randint(2, 3)):
+                    self.apply(p, self.ts(min(DAYS, d0 + j * r.uniform(15, 25))))
+            elif k < 0.27:    # family on one phone
+                last, pre = r.choice(LAST), r.choice(PIN_PREFIX)
+                dev, pin = self.device(), self.pin(pre)
+                for _ in range(r.randint(2, 3)):
+                    p = self.person(last, pre)
+                    p['dev'], p['pin'] = dev, pin
+                    self.apply(p)
+            elif k < 0.275:   # Common Service Centre web terminal
+                dev, pre = self.device(), r.choice(PIN_PREFIX)
+                for _ in range(r.randint(8, 30)):
+                    p = self.person(pin_prefix=pre)
+                    p['dev'], p['ch'] = dev, 'web'
+                    self.apply(p)
+            else:
+                self.apply(self.person())
+
+    def ring_foreign(self, family, rid):
+        r = self.r
+        day = r.uniform(3, DAYS - 15)
+        t0 = self.ts(day)
+        if family == 'mule_slow':
+            accs = [(self.acct(), self.ifsc()) for _ in range(r.randint(3, 4))]
+            hours = r.uniform(48, 120)
+            m = r.randint(8, 16)
+            for i in range(m):
+                p = self.person()
+                acc, ifsc = accs[i % len(accs)]
+                self.add(t0 + dt.timedelta(hours=hours * i / m), p['name'], p['dob'], p['pin'], p['dev'], p['sim'],
+                         acc, ifsc, self.amount(), p['ch'], rid, family)
+        elif family == 'device_rotation':
+            devs = [self.device() for _ in range(r.randint(3, 5))]
+            for i in range(r.randint(8, 14)):
+                p = self.person()
+                self.add(t0 + dt.timedelta(hours=r.uniform(0, 168)), p['name'], p['dob'], p['pin'], r.choice(devs),
+                         p['sim'], p['acc'], p['ifsc'], self.amount(), 'android', rid, family)
+        elif family == 'sim_recycler':
+            sims = [self.sim() for _ in range(2)]
+            for i in range(r.randint(6, 10)):
+                p = self.person()
+                self.add(t0 + dt.timedelta(hours=r.uniform(0, 72)), p['name'], p['dob'], p['pin'], p['dev'],
+                         sims[i % 2], p['acc'], p['ifsc'], self.amount(), p['ch'], rid, family)
+        elif family == 'org_sample_style':
+            if r.random() < 0.5:   # one payout account, a different IFSC on every row, 37 minutes apart
+                acc = self.acct()
+                for i in range(5):
+                    p = self.person()
+                    self.add(t0 + dt.timedelta(minutes=37 * i), p['name'], p['dob'], p['pin'], p['dev'], p['sim'],
+                             acc, self.ifsc(), self.amount(), p['ch'], rid, family)
+            else:                  # one phone, fresh SIMs, spelling and DOB variants of one name, 2 hours apart
+                dev = self.device()
+                f, l = r.choice(FIRST), r.choice(LAST)
+                dob = self.dob()
+                forms = ['%s %s' % (f, l), '%s %sa' % (f, l), '%s. %s' % (f[0], l), '%s %s' % (f, l[0]),
+                         '%s %s' % (f[0] + f[2:], l)]
+                for i, nm in enumerate(forms):
+                    d2 = dob + dt.timedelta(days=i % 2)
+                    self.add(t0 + dt.timedelta(hours=2 * i), nm, d2, self.pin(), dev, self.sim(), self.acct(),
+                             self.ifsc(), self.amount(), r.choice(['android', 'web']), rid, family)
+        elif family == 'big_ring':
+            devs = [self.device() for _ in range(6)]
+            sims = [self.sim() for _ in range(10)]
+            accs = [(self.acct(), self.ifsc()) for _ in range(5)]
+            for i in range(r.randint(20, 40)):
+                p = self.person()
+                acc, ifsc = r.choice(accs)
+                self.add(t0 + dt.timedelta(hours=r.uniform(0, 240)), p['name'], p['dob'], p['pin'], r.choice(devs),
+                         r.choice(sims), acc, ifsc, self.amount(), p['ch'], rid, family)
+        else:
+            raise ValueError('unknown foreign family %r' % family)
+
     # ---------- attack families
     def ring(self, family, rid):
+        if family in FOREIGN_FAMILIES:
+            return self.ring_foreign(family, rid)
         r = self.r
         day = r.uniform(3, DAYS - 25)
         t0 = self.ts(day)
@@ -259,19 +392,27 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--n', type=int, default=5000)
     ap.add_argument('--seed', type=int, default=7)
-    ap.add_argument('--families', default=','.join(FAMILIES))
-    ap.add_argument('--rings-per-family', type=int, default=8)
+    ap.add_argument('--profile', choices=['default', 'foreign'], default='default',
+                    help='foreign: different honest population and attack families (generalisation test)')
+    ap.add_argument('--families', help='comma-separated attack families (default: all of the profile\'s families)')
+    ap.add_argument('--rings-per-family', type=int, help='default 8 (default profile) or 5 (foreign profile)')
     ap.add_argument('--style', type=int, default=1, help='id formatting style 1-3, to vary surface features')
     a = ap.parse_args()
-    g = Gen(a.seed, a.style)
-    fams = [f for f in a.families.split(',') if f]
+    foreign = a.profile == 'foreign'
+    g = Gen(a.seed, a.style, a.profile)
+    fams = [f for f in (a.families or ','.join(FOREIGN_FAMILIES if foreign else FAMILIES)).split(',') if f]
+    unknown = [f for f in fams if f not in FAMILIES + FOREIGN_FAMILIES]
+    if unknown:
+        ap.error('unknown attack famil%s: %s (known: %s)' % ('ies' if len(unknown) > 1 else 'y', ', '.join(unknown),
+                                                             ', '.join(FAMILIES + FOREIGN_FAMILIES)))
+    rpf = a.rings_per_family or (5 if foreign else 8)
     k = 0
-    for i in range(a.rings_per_family):
+    for i in range(rpf):
         for f in fams:
             k += 1
             g.ring(f, 'R%d' % k)
     ring_rows = g.n
-    g.honest(a.n)
+    (g.honest_foreign if foreign else g.honest)(a.n)
     # trim any overshoot from the last honest group so the file has exactly --n rows
     if g.n > a.n:
         g.rows = g.rows[:a.n]
