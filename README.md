@@ -1,4 +1,4 @@
-# Team name · PS-02 One Person, Many Phones
+# kpn_balance · PS-02 One Person, Many Phones
 
 Team ID: TB-___
 

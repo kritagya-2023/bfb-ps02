@@ -1,6 +1,6 @@
 # One Person, Many Phones: memo
 
-*PS-02 submission memo. Detector frozen at commit `73a9190`; numbers from the repository as of 14 Dec 2026.*
+*PS-02 submission memo, team kpn_balance. Detector frozen at commit `73a9190`; numbers from the repository as of 14 Dec 2026.*
 
 ## 1. What we built
 
