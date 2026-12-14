@@ -47,6 +47,57 @@ def name_tokens(name):
     return (toks[0], toks[-1] if len(toks) > 1 else '')
 
 
+def orient_names(rows):
+    """(first, last) tokens per row, with each name turned the right way round using the whole file.
+
+    Names arrive as "Ramesh Kumar", "K. Ramesh" (surname initial first), "Kumar Ramesh" (surname first) or
+    "R. Kumar" (first-name initial). One name alone cannot tell these apart, but the file can: a word that is
+    usually written last is a surname, one usually written first is a given name. A name is turned round when its
+    first word is more surname-like than its last word (an initial counts as neutral).
+    """
+    toks = [[ALIASES.get(x, x) for x in re.split(r'[\s.]+', r['name'].lower()) if x] for r in rows]
+    toks = [[x for x in t if x] for t in toks]
+    first_n, last_n = defaultdict(int), defaultdict(int)
+    for t in toks:
+        if len(t) >= 2 and len(t[0]) > 1 and len(t[-1]) > 1:
+            first_n[skeleton(t[0])] += 1
+            last_n[skeleton(t[-1])] += 1
+
+    def surname_like(w):
+        if len(w) <= 1:
+            return 0.5
+        k = skeleton(w)
+        return (last_n[k] + 1) / (first_n[k] + last_n[k] + 2)
+    out = []
+    for t in toks:
+        if not t:
+            out.append(('', ''))
+        elif len(t) == 1:
+            out.append((t[0], ''))
+        elif surname_like(t[0]) > surname_like(t[-1]):
+            out.append((t[-1], t[0]))
+        else:
+            out.append((t[0], t[-1]))
+    return out
+
+
+def surname_set(names):
+    """Distinct surnames among (first, last) pairs; an initial ("C.") joins a full surname with that first letter."""
+    full = {skeleton(t[1]) for t in names if len(t[1]) > 1}
+    out = set(full)
+    for t in names:
+        if len(t[1]) == 1 and not any(f.startswith(t[1]) for f in full):
+            out.add(t[1])
+        elif not t[1]:
+            out.add('')
+    return out
+
+
+def name_of(r):
+    """(first, last) of a row: the file-oriented tokens when detect() has set them, else name_tokens()."""
+    return r.get('_name_tok') or name_tokens(r['name'])
+
+
 def edit1(a, b):
     if a == b:
         return True
@@ -210,7 +261,7 @@ def strangers_on_phone(idx, rows, person, ts):
         for a in range(len(ii)):
             win = [i for i in ii[a:] if (ts[i] - ts[ii[a]]).total_seconds() <= window]
             if (len({person[i] for i in win}) >= 2
-                    and len({skeleton(name_tokens(rows[i]['name'])[1]) for i in win}) >= 2):
+                    and len(surname_set([name_of(rows[i]) for i in win])) >= 2):
                 return True
     return False
 
@@ -228,11 +279,10 @@ def group_features(idx, rows, person, ts, amt_q90):
         by_person_acct[person[i]].add(r['payout_account_hash'])
         by_person_dev[person[i]].add(r['device_id'])
         acct_ifsc[r['payout_account_hash']].add(r['ifsc'].upper())
-    surname = lambda i: skeleton(name_tokens(rows[i]['name'])[1])
     times = sorted(ts[i] for i in idx)
     span_h = (times[-1] - times[0]).total_seconds() / 3600 if len(times) > 1 else 0.0
     pins = {rows[i]['pin_code'] for i in idx}
-    surnames = {surname(i) for i in idx}
+    surnames = surname_set([name_of(rows[i]) for i in idx])
     web = sum(rows[i]['channel'] == 'web' for i in idx) / len(idx)
 
     max_acct_people = max(len(v) for v in by_acct.values())
@@ -446,6 +496,10 @@ def detect(rows):
     for r in rows:
         for k in ('device_id', 'sim_hash', 'payout_account_hash'):
             r[k] = (r.get(k) or '').strip().lower()
+    # Task 10: surnames for the household and stranger rules come from file-oriented names (see orient_names);
+    # person resolution keeps comparing names as written
+    for r, t in zip(rows, orient_names(rows)):
+        r['_name_tok'] = t
     person = resolve_people(rows)
     ts = [parse_ts(r['ts']) for r in rows]
     amts = sorted(float(r['amount'] or 0) for r in rows)

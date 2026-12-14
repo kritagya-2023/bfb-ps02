@@ -52,3 +52,7 @@ surnames, or a member applying twice still do.
 `tests/test_household_cells.py` (Task 8): three household cells that start within hours of each other and ask for
 nearly the same uncommon amount become one ring scored >= 0.5; one household alone, households with spread amounts,
 households days apart, and households matching an amount that everyone in the file asks for are not linked.
+
+`tests/test_name_formats.py` (Task 10): names are turned round using the whole file ("Reddy Deepa", "C. Ajay",
+"R. Kumar"), names written "First Last" are unchanged, a surname initial joins the matching surname, a household in
+mixed name formats is not a ring, and strangers in mixed formats are still flagged.
