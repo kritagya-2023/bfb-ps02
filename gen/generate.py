@@ -34,10 +34,18 @@ Attack families (foreign profile only):
                      row, or one phone with fresh SIMs and spelling/DOB variants of one name
   big_ring           20-40 members drawing at random from pools of 6 phones, 10 SIMs and 5 accounts, over 10 days
 
+Opt-in family for either profile (Task 9; never part of a profile's default list, so default outputs do not change):
+  household_cells    a ring split into 2-4 cells that each look like a household (3-4 people, one phone, one surname,
+                     one pin, own SIMs and accounts, applying within about a day). Coordination between cells varies
+                     per ring: one amount, near-equal amounts, or unrelated amounts; cells start within 1, 1.5 or 4
+                     days of each other. Requesting it also adds honest look-alikes to the honest population:
+                     families of 3-4 applying together from one phone within two days, with their own amounts.
+
 Usage:
   python gen/generate.py --out testcases --seed 7
   python gen/generate.py --out /tmp/d --seed 11 --families payout_mule,device_farm --style 2
   python gen/generate.py --out /tmp/f --seed 101 --profile foreign
+  python gen/generate.py --out /tmp/h --seed 11 --add-families household_cells   # default families + household_cells
 """
 import argparse
 import csv
@@ -48,6 +56,8 @@ import random
 
 FAMILIES = ['payout_mule', 'device_farm', 'daisy_chain', 'identity_reuse', 'sleeper_branch']
 FOREIGN_FAMILIES = ['mule_slow', 'device_rotation', 'sim_recycler', 'org_sample_style', 'big_ring']
+EXTRA_FAMILIES = ['household_cells']      # opt-in, either profile
+HOUSEHOLD_LOOKALIKE_RATE = 0.008          # share of honest groups that are a household applying together (opt-in)
 
 FIRST = ['Aarav', 'Ajay', 'Amit', 'Anil', 'Arjun', 'Bikash', 'Deepak', 'Dilip', 'Gaurav', 'Hemant', 'Imran', 'Irfan',
          'Jitendra', 'Karan', 'Manoj', 'Mohammed', 'Mukesh', 'Naveen', 'Pankaj', 'Pradeep', 'Rahul', 'Rajesh', 'Ramesh',
@@ -76,10 +86,11 @@ VARIANTS = {'Mohammed': ['Mohd', 'Md', 'Mohammad', 'Muhammad'], 'Lakshmi': ['Lax
 
 
 class Gen:
-    def __init__(self, seed, style, profile='default'):
+    def __init__(self, seed, style, profile='default', lookalikes=False):
         self.r = random.Random(seed)
         self.style = style
         self.profile = profile
+        self.lookalikes = lookalikes      # honest households applying together (only with household_cells)
         if profile == 'foreign':
             # a small, fixed pool of branches; rank k drawn with weight 1/(k+1) (Zipf-like)
             self.branches = ['%s0%06d' % (self.r.choice(BANKS), self.r.randint(1000, 999999)) for _ in range(40)]
@@ -161,8 +172,22 @@ class Gen:
                  amt or self.amount(), p['ch'])
 
     # ---------- honest population
+    def household_lookalike(self):
+        """honest family of 3-4 on one phone applying together within two days, each with their own amount"""
+        r = self.r
+        last, pre = r.choice(LAST), r.choice(PIN_PREFIX)
+        dev, pin = self.device(), self.pin(pre)
+        t0 = self.ts(r.uniform(0, DAYS - 2))
+        for _ in range(r.randint(3, 4)):
+            p = self.person(last, pre)
+            p['dev'], p['pin'], p['ch'] = dev, pin, 'android'
+            self.apply(p, t0 + dt.timedelta(hours=r.uniform(0, 48)))
+
     def honest(self, target):
         while self.n < target:
+            if self.lookalikes and self.r.random() < HOUSEHOLD_LOOKALIKE_RATE:
+                self.household_lookalike()
+                continue
             k = self.r.random()
             if k < 0.07:      # repeat borrower: 2-4 applications, weeks apart, growing amounts
                 p = self.person()
@@ -202,6 +227,9 @@ class Gen:
     def honest_foreign(self, target):
         r = self.r
         while self.n < target:
+            if self.lookalikes and r.random() < HOUSEHOLD_LOOKALIKE_RATE:
+                self.household_lookalike()
+                continue
             k = r.random()
             if k < 0.08:      # second-hand phone: two unrelated people, one device id, 30-80 days apart
                 a, b = self.person(), self.person()
@@ -296,8 +324,35 @@ class Gen:
         else:
             raise ValueError('unknown foreign family %r' % family)
 
+    def ring_household_cells(self, family, rid):
+        r = self.r
+        t0 = self.ts(r.uniform(3, DAYS - 10))
+        coord = r.choice(['same', 'same', 'near', 'near', 'free'])
+        spread_h = r.choice([24, 24, 36, 96])        # how far apart the cells start
+        base = self.amount()
+
+        def amount():
+            if coord == 'same':
+                return base
+            if coord == 'free':
+                return self.amount()
+            if self.profile == 'foreign':            # near-equal: +-15 %, rounded like the honest amounts
+                return int(min(50000, max(1000, round(base * r.uniform(0.85, 1.15), -2))))
+            i = AMOUNTS.index(base)                  # near-equal on a tiered menu: this tier or the next one up
+            return AMOUNTS[min(i + r.choice([0, 0, 1]), len(AMOUNTS) - 1)]
+        for _ in range(r.randint(2, 4)):
+            last, pre = r.choice(LAST), r.choice(PIN_PREFIX)
+            dev, pin = self.device(), self.pin(pre)
+            start = t0 + dt.timedelta(hours=r.uniform(0, spread_h))
+            for _ in range(r.randint(3, 4)):
+                p = self.person(last, pre)
+                self.add(start + dt.timedelta(hours=r.uniform(0, 30)), p['name'], p['dob'], pin, dev, p['sim'],
+                         p['acc'], p['ifsc'], amount(), 'android', rid, family)
+
     # ---------- attack families
     def ring(self, family, rid):
+        if family in EXTRA_FAMILIES:
+            return self.ring_household_cells(family, rid)
         if family in FOREIGN_FAMILIES:
             return self.ring_foreign(family, rid)
         r = self.r
@@ -395,16 +450,20 @@ def main():
     ap.add_argument('--profile', choices=['default', 'foreign'], default='default',
                     help='foreign: different honest population and attack families (generalisation test)')
     ap.add_argument('--families', help='comma-separated attack families (default: all of the profile\'s families)')
+    ap.add_argument('--add-families', help='comma-separated families to add to the profile\'s default list, '
+                                           'e.g. household_cells')
     ap.add_argument('--rings-per-family', type=int, help='default 8 (default profile) or 5 (foreign profile)')
     ap.add_argument('--style', type=int, default=1, help='id formatting style 1-3, to vary surface features')
     a = ap.parse_args()
     foreign = a.profile == 'foreign'
-    g = Gen(a.seed, a.style, a.profile)
     fams = [f for f in (a.families or ','.join(FOREIGN_FAMILIES if foreign else FAMILIES)).split(',') if f]
-    unknown = [f for f in fams if f not in FAMILIES + FOREIGN_FAMILIES]
+    fams += [f for f in (a.add_families or '').split(',') if f and f not in fams]
+    known = FAMILIES + FOREIGN_FAMILIES + EXTRA_FAMILIES
+    unknown = [f for f in fams if f not in known]
     if unknown:
         ap.error('unknown attack famil%s: %s (known: %s)' % ('ies' if len(unknown) > 1 else 'y', ', '.join(unknown),
-                                                             ', '.join(FAMILIES + FOREIGN_FAMILIES)))
+                                                             ', '.join(known)))
+    g = Gen(a.seed, a.style, a.profile, lookalikes='household_cells' in fams)
     rpf = a.rings_per_family or (5 if foreign else 8)
     k = 0
     for i in range(rpf):

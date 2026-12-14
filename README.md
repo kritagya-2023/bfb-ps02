@@ -25,6 +25,14 @@ python gen/generate.py --out /tmp/f --seed 101 --profile foreign     # different
 python eval/evaluate.py --data /tmp/f
 ```
 
+Score one or more versions of the detector on all 21 standard datasets (default, foreign, and both with the
+household_cells family), with a per-family table:
+
+```bash
+python eval/run_suite.py
+python eval/run_suite.py --entry before=/path/to/old/run.py --entry after=run.py
+```
+
 Run the tests: `python -m unittest discover tests -v` (see `tests/README.md`).
 
 ## What we built
@@ -40,7 +48,9 @@ Run the tests: `python -m unittest discover tests -v` (see `tests/README.md`).
 * `gen/generate.py`: the synthetic generator. Profile `default` (honest look-alikes plus five attack families) makes
   our submitted test set; profile `foreign` makes data under deliberately different assumptions, to measure how well
   the detector generalises (results in `eval/experiments/foreign_profile_results.md`).
-* `eval/evaluate.py`: official metric plus a per-family table.
+  `--add-families household_cells` adds rings disguised as several households, plus honest look-alike families,
+  to either profile (`eval/experiments/task9_household_family_results.md`).
+* `eval/evaluate.py`: official metric plus a per-family table; `eval/run_suite.py` runs it over all standard datasets.
 
 ## Data, models and tools used
 

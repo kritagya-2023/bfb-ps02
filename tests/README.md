@@ -29,7 +29,9 @@ Known bugs are kept as `@unittest.expectedFailure` tests so they stay visible un
 
 `tests/test_generator.py` checks that both profiles pass the organisers' validation, are deterministic, that the
 foreign profile produces all five of its families, and that the default profile still reproduces the committed
-`testcases/` byte for byte.
+`testcases/` byte for byte. Task 9 adds: the foreign profile's output is pinned by its sha1; datasets with the opt-in
+`household_cells` family pass validation, are deterministic, have 2-4 cells of 3-4 people (one phone, surname and
+pin, own SIMs and accounts), and contain honest look-alike families only when the family is requested.
 
 `tests/test_sim_feature.py` (Task 4): three strangers on one SIM in a burst are flagged; a household sharing a number
 weeks apart, a recycled number months apart, and one person reusing their own SIM are not.
