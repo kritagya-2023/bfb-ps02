@@ -76,3 +76,11 @@ and a device farm (many people on one handset in a day) is still one ring.
 `tests/test_entity_resolution.py` also covers Task 14: "Yadav Ramesh", "Y. Ramesh" and "Ramesh Kumar Yadav" are the
 same person as "Ramesh Yadav" when the DOB matches, while turned-round family members, or the same name with
 another DOB, are different people.
+
+`tests/test_lofo.py` (submission preparation): the leave-one-family-out script puts the hand-set weights back after
+every run, switches a stage off when its training data has no ring member, and gives a rule never seen in training
+no weight.
+
+`tests/test_generator.py` also checks that the three post-freeze families (id_pack_mules, kyc_rental_agent,
+sim_swap_takeover) pass the checker's validation in both honest populations and have their documented shape, that
+`testcases/` is exactly what its README command produces, and that the old seed-7 default test set is unchanged.

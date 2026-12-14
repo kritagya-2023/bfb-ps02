@@ -1,7 +1,7 @@
 """Tests for gen/generate.py: both profiles must produce test sets the organisers' checker accepts, deterministically.
 
-The default profile must also stay byte-identical to the committed testcases/ (generated with --seed 7), so adding
-new scenarios can never silently change the test set we submit.
+The default profile's seed-7 output must stay byte-identical to what it was (sha1 recorded), and testcases/ must be
+exactly what its documented command produces, so adding new scenarios can never silently change the test set we submit.
 """
 import collections
 import csv
@@ -21,6 +21,8 @@ from bfb_checker import Report, validate_ps02  # noqa: E402
 
 GEN = os.path.join(ROOT, 'gen', 'generate.py')
 FOREIGN = ['mule_slow', 'device_rotation', 'sim_recycler', 'org_sample_style', 'big_ring']
+POST_FREEZE = ['id_pack_mules', 'kyc_rental_agent', 'sim_swap_takeover']
+TESTCASES_ARGS = ['--seed', '7', '--rings-per-family', '5', '--add-families', ','.join(POST_FREEZE)]
 
 
 def gen(out, *args):
@@ -46,6 +48,10 @@ class GeneratorTests(unittest.TestCase):
         cls.house_f = os.path.join(cls.tmp, 'house_f')
         gen(cls.house, '--seed', '11', '--add-families', 'household_cells')
         gen(cls.house_f, '--seed', '202', '--profile', 'foreign', '--add-families', 'household_cells')
+        cls.tc = os.path.join(cls.tmp, 'tc')
+        gen(cls.tc, *TESTCASES_ARGS)
+        cls.pf_f = os.path.join(cls.tmp, 'pf_f')
+        gen(cls.pf_f, '--seed', '303', '--profile', 'foreign', '--add-families', ','.join(POST_FREEZE))
 
     @classmethod
     def tearDownClass(cls):
@@ -60,9 +66,52 @@ class GeneratorTests(unittest.TestCase):
         return rep, rings
 
     def test_default_profile_unchanged(self):
+        # sha1 of the seed-7 default output, i.e. the test set we committed before the post-freeze families
+        for f, h in (('applications.csv', '7350e2d8d191e8ae8ca92d29ecee4f941ed770c3'),
+                     ('labels.csv', '6ef1d9c31ba8e194901da280afbf3dcf6bf38bee')):
+            with open(os.path.join(self.default, f), 'rb') as fh:
+                self.assertEqual(hashlib.sha1(fh.read()).hexdigest(), h, f)
+
+    def test_testcases_are_what_the_documented_command_makes(self):
         for f in ('applications.csv', 'labels.csv'):
-            self.assertTrue(filecmp.cmp(os.path.join(self.default, f), os.path.join(ROOT, 'testcases', f),
+            self.assertTrue(filecmp.cmp(os.path.join(self.tc, f), os.path.join(ROOT, 'testcases', f),
                                         shallow=False), f)
+        self.assertTrue(filecmp.cmp(os.path.join(self.tc, 'families.csv'),
+                                    os.path.join(ROOT, 'eval', 'testcases_families.csv'), shallow=False))
+        self.assertIn(' '.join(TESTCASES_ARGS[:4]), open(os.path.join(ROOT, 'testcases', 'README.md')).read())
+
+    def test_post_freeze_datasets_pass_validation(self):
+        for d in (self.tc, self.pf_f):
+            rep, rings = self.validate(d)
+            self.assertEqual(rep.errors, [], d)
+            fams = {r['ring_id']: r['family'] for r in read(os.path.join(d, 'families.csv'))}
+            for f in POST_FREEZE:
+                self.assertIn(f, fams.values())
+
+    def test_post_freeze_shapes(self):
+        apps = {a['application_id']: a for a in read(os.path.join(self.tc, 'applications.csv'))}
+        fams = {r['ring_id']: r['family'] for r in read(os.path.join(self.tc, 'families.csv'))}
+        members = collections.defaultdict(list)
+        for l in read(os.path.join(self.tc, 'labels.csv')):
+            members[l['ring_id']].append(apps[l['application_id']])
+        by_name = collections.defaultdict(list)
+        for a in apps.values():
+            by_name[(a['name'], a['dob'])].append(a)
+        for rid, mem in members.items():
+            devs = {a['device_id'] for a in mem}
+            accts = {a['payout_account_hash'] for a in mem}
+            if fams[rid] == 'id_pack_mules':
+                self.assertEqual(len(devs), len(mem))                       # a fresh phone every time
+                self.assertTrue(3 <= len(accts) <= 4, rid)                  # rented accounts
+            elif fams[rid] == 'kyc_rental_agent':
+                self.assertLessEqual(len(devs), 2)
+                self.assertEqual(len({a['pin_code'][:3] for a in mem}), 1)  # one district
+                self.assertEqual(len({a['sim_hash'] for a in mem}), len(mem))  # villagers' own SIMs
+            elif fams[rid] == 'sim_swap_takeover':
+                self.assertLessEqual(len(devs), 2)
+                for a in mem:                                               # the victim's own earlier application
+                    own = [b for b in by_name[(a['name'], a['dob'])] if b['application_id'] != a['application_id']]
+                    self.assertTrue(any(b['sim_hash'] == a['sim_hash'] and b['ts'] < a['ts'] for b in own), rid)
 
     def test_both_profiles_pass_checker_validation(self):
         for d in (self.default, self.foreign):

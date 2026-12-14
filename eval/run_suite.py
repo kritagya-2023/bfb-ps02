@@ -4,11 +4,16 @@
     python eval/run_suite.py                                   # this repo's run.py, all suites
     python eval/run_suite.py --suite household                 # only the datasets with household_cells rings
     python eval/run_suite.py --entry before=/tmp/old/run.py --entry after=run.py
+    python eval/run_suite.py --suite postfreeze                # families designed after the detector freeze
 
 Suites (seed, generator options):
-  default    d7 (= testcases/), d11, d23, d42                         default profile
+  default    d7 (our test set until 14 Dec), d11, d23, d42            default profile
   foreign    f101, f202, f303                                          foreign profile (generalisation test)
   household  hd7, hd11, hd23, hd42, hf101, hf202, hf303              the same seeds with --add-families household_cells
+  postfreeze p9101-p9104, p9201-p9204 (foreign profile), each with --add-families
+             id_pack_mules,kyc_rental_agent,sim_swap_takeover: families designed after the detector was frozen at
+             commit 73a9190, so a truly unseen held-out test. Not part of 'all', which stays the 14 datasets the
+             task reports compared.
 Datasets are written under --work (default: a temporary folder) and reused if already there.
 """
 import argparse
@@ -30,7 +35,13 @@ DEFAULT = [('d7', ['--seed', '7']),
            ('d42', ['--seed', '42', '--style', '1', '--rings-per-family', '6'])]
 FOREIGN = [('f%d' % s, ['--seed', str(s), '--profile', 'foreign', '--style', str(s % 3 + 1)]) for s in (101, 202, 303)]
 HOUSEHOLD = [('h' + n, a + ['--add-families', 'household_cells']) for n, a in DEFAULT + FOREIGN]
-SUITES = {'default': DEFAULT, 'foreign': FOREIGN, 'household': HOUSEHOLD}
+POST = 'id_pack_mules,kyc_rental_agent,sim_swap_takeover'
+POSTFREEZE = ([('p%d' % s, ['--seed', str(s), '--style', str(s % 3 + 1), '--add-families', POST])
+               for s in (9101, 9102, 9103, 9104)] +
+              [('p%d' % s, ['--seed', str(s), '--profile', 'foreign', '--style', str(s % 3 + 1),
+                            '--add-families', POST]) for s in (9201, 9202, 9203, 9204)])
+SUITES = {'default': DEFAULT, 'foreign': FOREIGN, 'household': HOUSEHOLD, 'postfreeze': POSTFREEZE}
+ALL = ['default', 'foreign', 'household']
 
 
 def build(work, name, args):
@@ -47,7 +58,7 @@ def main():
     ap.add_argument('--work', help='folder for the generated datasets (default: temporary)')
     a = ap.parse_args()
     entries = [e.split('=', 1) for e in a.entry] if a.entry else [['repo', os.path.join(ROOT, 'run.py')]]
-    datasets = [d for s in (SUITES if a.suite == 'all' else [a.suite]) for d in SUITES[s]]
+    datasets = [d for s in (ALL if a.suite == 'all' else [a.suite]) for d in SUITES[s]]
     tmp = None if a.work else tempfile.TemporaryDirectory()
     work = a.work or tmp.name
     fam_rows = collections.defaultdict(lambda: collections.defaultdict(list))

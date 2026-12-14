@@ -41,8 +41,18 @@ Opt-in family for either profile (Task 9; never part of a profile's default list
                      days of each other. Requesting it also adds honest look-alikes to the honest population:
                      families of 3-4 applying together from one phone within two days, with their own amounts.
 
+Opt-in families designed after the detector freeze (commit 73a9190), each from a publicly reported Indian pattern:
+  id_pack_mules      forged identity packs on freshly reset phones: fresh device and SIM on every application, small
+                     loans, payouts rotated over 3-4 rented mule accounts, spread over 2-4 weeks
+  kyc_rental_agent   a local recruiter applies for 6-10 villagers of one district from 1-2 phones over 4-12 days; own
+                     SIMs and accounts (mostly at one nearby branch), the same starter amount
+  sim_swap_takeover  a crew takes over 4-7 existing borrowers' numbers and re-applies in their names from 1-2 phones
+                     into 1-3 mule accounts within 3-10 days; each victim's own earlier application is honest
+
 Usage:
-  python gen/generate.py --out testcases --seed 7
+  python gen/generate.py --out testcases --seed 7 --rings-per-family 5 \
+      --add-families id_pack_mules,kyc_rental_agent,sim_swap_takeover          # our submitted test set
+  python gen/generate.py --out /tmp/d7 --seed 7                                 # our test set until 14 Dec
   python gen/generate.py --out /tmp/d --seed 11 --families payout_mule,device_farm --style 2
   python gen/generate.py --out /tmp/f --seed 101 --profile foreign
   python gen/generate.py --out /tmp/h --seed 11 --add-families household_cells   # default families + household_cells
@@ -57,6 +67,8 @@ import random
 FAMILIES = ['payout_mule', 'device_farm', 'daisy_chain', 'identity_reuse', 'sleeper_branch']
 FOREIGN_FAMILIES = ['mule_slow', 'device_rotation', 'sim_recycler', 'org_sample_style', 'big_ring']
 EXTRA_FAMILIES = ['household_cells']      # opt-in, either profile
+# opt-in, either profile; designed after the detector was frozen (commit 73a9190), from public fraud reports
+POST_FREEZE_FAMILIES = ['id_pack_mules', 'kyc_rental_agent', 'sim_swap_takeover']
 HOUSEHOLD_LOOKALIKE_RATE = 0.008          # share of honest groups that are a household applying together (opt-in)
 
 FIRST = ['Aarav', 'Ajay', 'Amit', 'Anil', 'Arjun', 'Bikash', 'Deepak', 'Dilip', 'Gaurav', 'Hemant', 'Imran', 'Irfan',
@@ -96,6 +108,7 @@ class Gen:
             self.branches = ['%s0%06d' % (self.r.choice(BANKS), self.r.randint(1000, 999999)) for _ in range(40)]
             self.branch_w = [1.0 / (k + 1) for k in range(40)]
         self.n = 0
+        self.victim_rows = 0              # honest rows written by a ring generator (sim_swap_takeover's victims)
         self.rows = []
         self.labels = []
         self.fam = {}
@@ -350,7 +363,59 @@ class Gen:
                          p['acc'], p['ifsc'], amount(), 'android', rid, family)
 
     # ---------- attack families
+    def ring_post_freeze(self, family, rid):
+        """Three families designed after the detector freeze, each from a publicly reported Indian fraud pattern
+        (sources in the assumptions document). None was seen while the detector was built or tuned."""
+        r = self.r
+        if family == 'id_pack_mules':
+            # forged identity packs loaded onto freshly reset phones (fresh device and SIM every time), small loans,
+            # payouts rotated over 3-4 rented mule accounts, spread over 2-4 weeks
+            accs = [(self.acct(), self.ifsc()) for _ in range(r.randint(3, 4))]
+            m, span = r.randint(7, 12), r.uniform(14, 28)
+            t0 = self.ts(r.uniform(2, DAYS - span - 1))
+            for i in range(m):
+                p = self.person()
+                acc, ifsc = accs[i % len(accs)]
+                t = t0 + dt.timedelta(days=span * i / m + r.uniform(0, 1))
+                self.add(t, p['name'], p['dob'], p['pin'], self.device(), self.sim(), acc, ifsc,
+                         r.choice([5000, 8000, 10000, 12000, 15000, 20000]), 'android', rid, family)
+        elif family == 'kyc_rental_agent':
+            # a local recruiter applies for 6-10 villagers of one district from their own 1-2 phones over 4-12 days;
+            # each villager keeps their own SIM (for the OTP) and account, mostly at one nearby branch or BC point,
+            # and every new-to-credit applicant asks for the same starter amount
+            pre = r.choice(PIN_PREFIX)
+            devs = [self.device() for _ in range(r.choice([1, 1, 2]))]
+            branch = self.ifsc(r.choice(['SBIN', 'AIRP', 'IPOS', 'FINO', 'BKID']))
+            base = r.choice([3000, 5000, 5000, 10000])
+            span = r.uniform(4, 12)
+            t0 = self.ts(r.uniform(2, DAYS - span - 1))
+            for i in range(r.randint(6, 10)):
+                p = self.person(pin_prefix=pre)
+                ifsc = branch if r.random() < 0.7 else p['ifsc']
+                amt = base if r.random() < 0.8 else self.amount()
+                self.add(t0 + dt.timedelta(days=r.uniform(0, span)), p['name'], p['dob'], p['pin'], r.choice(devs),
+                         p['sim'], p['acc'], ifsc, amt, 'android', rid, family)
+        elif family == 'sim_swap_takeover':
+            # a crew takes over 4-7 existing borrowers' mobile numbers by SIM swap and re-applies in their names
+            # from the crew's 1-2 phones into 1-3 mule accounts within 3-10 days. Each victim's own earlier
+            # application (own phone and account, same number) is honest and unlabelled.
+            devs = [self.device() for _ in range(r.choice([1, 2]))]
+            accs = [(self.acct(), self.ifsc()) for _ in range(r.choice([1, 2, 3]))]
+            start, span = r.uniform(30, DAYS - 11), r.uniform(3, 10)
+            for _ in range(r.randint(4, 7)):
+                p = self.person()
+                self.apply(p, self.ts(r.uniform(0, start - 14)))
+                self.victim_rows += 1
+                acc, ifsc = r.choice(accs)
+                self.add(self.ts(start) + dt.timedelta(days=r.uniform(0, span)), p['name'], p['dob'], p['pin'],
+                         r.choice(devs), p['sim'], acc, ifsc, r.choice([20000, 25000, 30000, 40000, 50000]),
+                         'android', rid, family)
+        else:
+            raise ValueError('unknown post-freeze family %r' % family)
+
     def ring(self, family, rid):
+        if family in POST_FREEZE_FAMILIES:
+            return self.ring_post_freeze(family, rid)
         if family in EXTRA_FAMILIES:
             return self.ring_household_cells(family, rid)
         if family in FOREIGN_FAMILIES:
@@ -458,7 +523,7 @@ def main():
     foreign = a.profile == 'foreign'
     fams = [f for f in (a.families or ','.join(FOREIGN_FAMILIES if foreign else FAMILIES)).split(',') if f]
     fams += [f for f in (a.add_families or '').split(',') if f and f not in fams]
-    known = FAMILIES + FOREIGN_FAMILIES + EXTRA_FAMILIES
+    known = FAMILIES + FOREIGN_FAMILIES + EXTRA_FAMILIES + POST_FREEZE_FAMILIES
     unknown = [f for f in fams if f not in known]
     if unknown:
         ap.error('unknown attack famil%s: %s (known: %s)' % ('ies' if len(unknown) > 1 else 'y', ', '.join(unknown),
@@ -479,7 +544,7 @@ def main():
     g.write(a.out)
     print('%d applications, %d ring members in %d rings (%.1f%%)' % (len(g.rows), len(g.labels), k,
                                                                     100 * len(g.labels) / len(g.rows)))
-    assert ring_rows == len(g.labels)
+    assert ring_rows == len(g.labels) + g.victim_rows
 
 
 if __name__ == '__main__':
