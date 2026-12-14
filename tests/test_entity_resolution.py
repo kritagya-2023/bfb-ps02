@@ -95,6 +95,15 @@ class TestSamePerson(unittest.TestCase):
         # two women of one household share a surname but are different people
         self.assertFalse(self.sp('Sunita Devi', 'Rekha Devi'))
 
+    def test_name_written_the_other_way_round(self):
+        # Task 14: surname-first and surname-initial-first spellings of one name
+        for v in ['Yadav Ramesh', 'Y. Ramesh', 'Ramesh Kumar Yadav', 'YADAV  RAMESH']:
+            self.assertTrue(self.sp('Ramesh Yadav', v), v)
+
+    def test_turned_round_family_members_are_not_one_person(self):
+        self.assertFalse(self.sp('Sunita Devi', 'Devi Rekha'))
+        self.assertFalse(self.sp('Ramesh Yadav', 'Yadav Suresh'))
+
     def test_empty_names_never_match(self):
         self.assertFalse(self.sp('', ''))
         self.assertFalse(self.sp('', 'Ramesh Kalita'))
@@ -174,6 +183,17 @@ class TestResolvePeople(unittest.TestCase):
         rows = [{'name': 'Vinod Yadav', 'dob': '1979-11-30', 'ts': '2026-09-05T11:00:00'},
                 {'name': 'VINOD YADAV', 'dob': '1979-11-30', 'ts': '2026-11-05T11:00:00'}]
         self.assertEqual(len(set(resolve_people(rows))), 1)
+
+    def test_turned_round_name_with_same_dob_is_one_person(self):
+        rows = [{'name': 'Ramesh Yadav', 'dob': '1984-05-09', 'ts': '2026-10-12T08:00:00'},
+                {'name': 'Yadav Ramesh', 'dob': '1984-05-09', 'ts': '2026-10-13T08:00:00'},
+                {'name': 'Y. Ramesh', 'dob': '1984-05-09', 'ts': '2026-10-14T08:00:00'}]
+        self.assertEqual(len(set(resolve_people(rows))), 1)
+
+    def test_turned_round_name_with_other_dob_is_another_person(self):
+        rows = [{'name': 'Ramesh Yadav', 'dob': '1984-05-09', 'ts': '2026-10-12T08:00:00'},
+                {'name': 'Yadav Ramesh', 'dob': '1991-12-20', 'ts': '2026-10-13T08:00:00'}]
+        self.assertEqual(len(set(resolve_people(rows))), 2)
 
     def test_b3_organiser_ring_with_timestamps_is_one_person(self):
         names = [('Ramesh Kalita', '1994-03-11'), ('Ramesh Kalitaa', '1994-03-12'), ('R. Kalita', '1994-03-11'),

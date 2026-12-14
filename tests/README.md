@@ -72,3 +72,7 @@ Phukan.
 `tests/test_hub_identifiers.py` (Task 13): a public web terminal or a placeholder SIM shared by many people over weeks
 does not glue a ring to them, a phone reused by family weeks later does not join the ring, blank ids link nothing,
 and a device farm (many people on one handset in a day) is still one ring.
+
+`tests/test_entity_resolution.py` also covers Task 14: "Yadav Ramesh", "Y. Ramesh" and "Ramesh Kumar Yadav" are the
+same person as "Ramesh Yadav" when the DOB matches, while turned-round family members, or the same name with
+another DOB, are different people.

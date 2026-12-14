@@ -55,6 +55,8 @@ Run the tests: `python -m unittest discover tests -v` (see `tests/README.md`).
   Identifiers that many unrelated people use steadily over time (a cyber-cafe terminal, a placeholder id) link
   nothing, and an identifier silent for more than three weeks starts afresh, so one shared value cannot glue a ring
   to honest strangers (Task 13, `eval/experiments/task13_hub_identifiers_results.md`).
+  Person matching accepts a name written the other way round ("Yadav Ramesh", "Y. Ramesh") when the DOB matches
+  (Task 14, `eval/experiments/task14_name_order_results.md`). **The detector is frozen at tag `detector-freeze-1`.**
 * `gen/generate.py`: the synthetic generator. Profile `default` (honest look-alikes plus five attack families) makes
   our submitted test set; profile `foreign` makes data under deliberately different assumptions, to measure how well
   the detector generalises (results in `eval/experiments/foreign_profile_results.md`).
@@ -98,6 +100,8 @@ used. In full:
     the busy-district guard over the household-only alternative, and asked for the surname-initial fix with it.
   * Task 13: asked for the most important remaining weakness to be found and fixed, compared against the current
     baseline on existing and stress-test scenarios.
+  * Task 14: approved the name-order fix after the final review, and decided to freeze the detector after it and move
+    to submission preparation.
 
 | Team member |
 | --- |

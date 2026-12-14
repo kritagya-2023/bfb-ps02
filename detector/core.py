@@ -124,8 +124,15 @@ def tok_match(a, b):
     return sa == sb or edit1(sa, sb) or edit1(a, b)
 
 
-def same_person(p, q):
+def same_order_person(p, q):
     return tok_match(p[0], q[0]) and tok_match(p[1], q[1]) and (p[0] or p[1]) and (q[0] or q[1])
+
+
+def same_person(p, q):
+    """Two (first, last) name pairs that can belong to one person. Task 14: also when one of them is written the
+    other way round ("Yadav Ramesh", "Y. Ramesh" against "Ramesh Yadav"); resolve_people still requires a matching
+    DOB, and a fuzzy match still requires the two applications to be close in time."""
+    return same_order_person(p, q) or same_order_person(p, (q[1], q[0]))
 
 
 class UF:
