@@ -66,11 +66,11 @@ used. In full:
   * Task 7: asked for the honest-family false positives to be fixed with the fraud-ring evasion cost measured
     alongside, before and after.
 
-| Team member | Role and contributions |
-| --- | --- |
-| _(name)_ | _(to be filled in by the team)_ |
-| _(name)_ | _(to be filled in by the team)_ |
-| _(name)_ | _(to be filled in by the team)_ |
+| Team member |
+| --- |
+| Pratyush Kumar |
+| Kritagya |
+| Kshitiz Kumar Rai |
 
 The commit history records which task each change belongs to; each task's proposal and report are kept in the
 team's project notes.
