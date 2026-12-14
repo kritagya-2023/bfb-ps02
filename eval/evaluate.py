@@ -21,6 +21,28 @@ def read(p):
         return list(csv.DictReader(f))
 
 
+def family_table(rings, fams, pred):
+    """Per attack family: recall at 2% FPR (the family's members against all honest applications) and ring recall
+    (share of the family's rings matched by a predicted ring id at Jaccard >= 0.5)."""
+    scores = {r['application_id']: r['fraud_score'] for r in pred}
+    positives = set().union(*rings.values())
+    negs = {a: s for a, s in scores.items() if a not in positives}
+    pc = {}
+    for r in pred:
+        if r['ring_id']:
+            pc.setdefault(r['ring_id'], set()).add(r['application_id'])
+    table = []
+    for fam in sorted(set(fams.values())):
+        fr = [rings[k] for k in rings if fams.get(k) == fam]
+        members = set().union(*fr)
+        sub = dict(negs)
+        sub.update({a: scores[a] for a in members})
+        rec = recall_at_fpr(sub, members)
+        rr = sum(1 for t in fr if any(len(p & t) / len(p | t) >= 0.5 for p in pc.values())) / len(fr)
+        table.append((fam, len(fr), len(members), rec, rr))
+    return table
+
+
 def evaluate(data, quiet=False, entry=None):
     entry = entry or os.path.join(ROOT, 'run.py')
     labels = read(os.path.join(data, 'labels.csv'))
@@ -39,25 +61,10 @@ def evaluate(data, quiet=False, entry=None):
     total, parts = score_ps02(rings, pred)
     if not quiet:
         print('overall %.1f/100  %s' % (total, '  '.join('%s %.3f' % kv for kv in parts.items())))
-    # per family: recall at 2% FPR using all negatives, and ring recall
-    scores = {r['application_id']: r['fraud_score'] for r in pred}
-    positives = set().union(*rings.values())
-    negs = {a: s for a, s in scores.items() if a not in positives}
-    pc = {}
-    for r in pred:
-        if r['ring_id']:
-            pc.setdefault(r['ring_id'], set()).add(r['application_id'])
-    table = []
-    for fam in sorted(set(fams.values())):
-        fr = [rings[k] for k in rings if fams.get(k) == fam]
-        members = set().union(*fr)
-        sub = dict(negs)
-        sub.update({a: scores[a] for a in members})
-        rec = recall_at_fpr(sub, members)
-        rr = sum(1 for t in fr if any(len(p & t) / len(p | t) >= 0.5 for p in pc.values())) / len(fr)
-        table.append((fam, len(fr), len(members), rec, rr))
-        if not quiet:
-            print('  %-16s rings %2d  members %3d  recall@2%%FPR %.2f  ring recall %.2f' % table[-1])
+    table = family_table(rings, fams, pred)
+    if not quiet:
+        for row in table:
+            print('  %-16s rings %2d  members %3d  recall@2%%FPR %.2f  ring recall %.2f' % row)
     return total, parts, table
 
 
