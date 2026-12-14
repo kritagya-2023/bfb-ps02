@@ -165,6 +165,7 @@ SCORE_RULES = [
     ('rapid_fire', 1.5, 'different people applied minutes apart through the same details'),
     ('family_device', -1.8, 'looks like one family sharing a phone (same surname and pin, applied far apart)'),
     ('csc_terminal', -3.0, 'looks like a shared public web terminal used over many weeks'),
+    ('strangers_on_phone', 1.5, 'unrelated people used the same phone within a few days'),
     ('sim_multi_people', 1.0, 'several different people applied with one SIM (one mobile number)'),
     ('family_sim', -1.8, 'looks like one family sharing a mobile number (same surname and pin, applied far apart)'),
     ('person_multi_kit', 2.6, 'the same person applied with several different bank accounts'),
@@ -188,6 +189,27 @@ SOFT_RULES = [
 ]
 W.update({k: w for k, w, _ in SOFT_RULES})
 WHY.update({k: s for k, _, s in SOFT_RULES})
+
+
+STRANGER_WINDOW_DAYS = 3
+
+
+def strangers_on_phone(idx, rows, person, ts):
+    """True if some phone (not a web terminal) was used by >= 2 people with >= 2 surnames within the window."""
+    by_dev = defaultdict(list)
+    for i in idx:
+        by_dev[rows[i]['device_id']].append(i)
+    window = STRANGER_WINDOW_DAYS * 86400
+    for ii in by_dev.values():
+        if len(ii) < 2 or sum(rows[i]['channel'] == 'web' for i in ii) / len(ii) >= 0.7:
+            continue
+        ii.sort(key=lambda i: (ts[i], i))
+        for a in range(len(ii)):
+            win = [i for i in ii[a:] if (ts[i] - ts[ii[a]]).total_seconds() <= window]
+            if (len({person[i] for i in win}) >= 2
+                    and len({skeleton(name_tokens(rows[i]['name'])[1]) for i in win}) >= 2):
+                return True
+    return False
 
 
 def group_features(idx, rows, person, ts, amt_q90):
@@ -231,6 +253,10 @@ def group_features(idx, rows, person, ts, amt_q90):
             f['family_device'] = 1
         if web >= 0.7 and span_h > 24 * 14:
             f['csc_terminal'] = 1
+    # Task 5 (phone rotation): two or more different people with different surnames on one phone within
+    # STRANGER_WINDOW_DAYS. Public web terminals are left to csc_terminal; a family shares a surname.
+    if max_dev_people >= 2 and strangers_on_phone(idx, rows, person, ts):
+        f['strangers_on_phone'] = 1
     # Task 4: the SIM counterpart of the device rule above (no CSC discount: a public web terminal has no shared SIM)
     max_sim_people = max(len(v) for v in by_sim.values())
     if max_sim_people >= 2:

@@ -31,3 +31,7 @@ foreign profile produces all five of its families, and that the default profile 
 
 `tests/test_sim_feature.py` (Task 4): three strangers on one SIM in a burst are flagged; a household sharing a number
 weeks apart, a recycled number months apart, and one person reusing their own SIM are not.
+
+`tests/test_phone_rotation.py` (Task 5): a pool of two phones rotated among six strangers is flagged; two strangers
+in one week raise the score but are not a ring; a family, a second-hand phone weeks apart and a web terminal do not
+trigger the rule.
