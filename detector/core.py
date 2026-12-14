@@ -11,6 +11,7 @@ Pipeline
      Common Service Centre web terminal, repeat borrower).
 Every rule is written down in ER_RULES and SCORE_RULES below so the memo can quote them.
 """
+import bisect
 import datetime as dt
 import math
 import re
@@ -396,6 +397,49 @@ def merge_flagged_fragments(flagged, rows, person, ts):
     return [sorted(i for k in g for i in flagged[k]) for g in groups.values() if len(g) > 1]
 
 
+# ---------------------------------------------------------------- Task 8: rings built from household-sized cells
+# One household on one phone is discounted by family_burst (Task 7). A ring can hide behind that by splitting into
+# several such "cells". Cells are linked when they started within a day of each other, all their amounts fall in one
+# narrow band, that band is uncommon in this file, and their channel mix matches. Linked cells are then scored as one
+# group by the ordinary rules, and get one ring id only if that group scores >= 0.5.
+HOUSEHOLD_LINK_START_H = 24       # first applications of the two cells at most this far apart
+HOUSEHOLD_LINK_AMOUNT_BAND = 1.35  # largest / smallest amount over both cells
+HOUSEHOLD_LINK_RARITY = 1e-3      # share of all applications in that amount band, to the power (members - 1)
+HOUSEHOLD_LINK_MAX_WEB_DIFF = 0.5
+WHY_HOUSEHOLD_LINK = 'several household-like groups applied within a day asking for the same uncommon amount'
+
+
+def household_cells_linked(a, b, all_amts):
+    """a, b: profiles of two household cells (t0, amounts, n, web)."""
+    if abs((a['t0'] - b['t0']).total_seconds()) > HOUSEHOLD_LINK_START_H * 3600:
+        return False
+    lo, hi = min(a['amts'][0], b['amts'][0]), max(a['amts'][-1], b['amts'][-1])
+    if hi / max(lo, 1) > HOUSEHOLD_LINK_AMOUNT_BAND or abs(a['web'] - b['web']) > HOUSEHOLD_LINK_MAX_WEB_DIFF:
+        return False
+    share = (bisect.bisect_right(all_amts, hi) - bisect.bisect_left(all_amts, lo)) / len(all_amts)
+    return share ** (a['n'] + b['n'] - 1) <= HOUSEHOLD_LINK_RARITY
+
+
+def link_household_cells(cells, rows, ts, all_amts):
+    """cells: list of row-index lists. Returns row-index lists of linked cells (2 or more cells each)."""
+    prof = [{'t0': min(ts[i] for i in idx), 'amts': sorted(float(rows[i]['amount'] or 0) for i in idx), 'n': len(idx),
+             'web': sum(rows[i]['channel'] == 'web' for i in idx) / len(idx)} for idx in cells]
+    parent = list(range(len(cells)))
+
+    def find(x):
+        while parent[x] != x:
+            x = parent[x]
+        return x
+    for x in range(len(cells)):
+        for y in range(x + 1, len(cells)):
+            if household_cells_linked(prof[x], prof[y], all_amts):
+                parent[find(y)] = find(x)
+    groups = defaultdict(list)
+    for x in range(len(cells)):
+        groups[find(x)].append(x)
+    return [sorted(i for c in g for i in cells[c]) for g in groups.values() if len(g) > 1]
+
+
 def detect(rows):
     """Return list of (fraud_score, ring_id, reasons) aligned with rows."""
     n = len(rows)
@@ -423,6 +467,7 @@ def detect(rows):
     ring = [''] * n
     why = [''] * n
     flagged = {}
+    cells = []
     for root, idx in sorted(comps.items()):
         if len(idx) < 2:
             continue
@@ -436,6 +481,8 @@ def detect(rows):
                 ring[i] = 'G%05d' % (root + 1)
         if s >= 0.5:
             flagged[root] = idx
+        elif f.get('family_burst') and logit(f, 'base') - W['family_burst'] >= 0:
+            cells.append(idx)   # Task 7 household that would be flagged without the household discount
 
     # soft groups among applications not already in a confident hard group
     soft = defaultdict(list)
@@ -458,6 +505,21 @@ def detect(rows):
     for idx in merge_flagged_fragments(flagged, rows, person, ts):
         for i in idx:
             ring[i] = 'M%05d' % (idx[0] + 1)
+
+    # Task 8: households that applied together within a day with matching, uncommon amounts are scored as one group
+    all_amts = sorted(float(r['amount'] or 0) for r in rows)
+    for idx in link_household_cells(cells, rows, ts, all_amts):
+        f = group_features(idx, rows, person, ts, amt_q90)
+        s = sigmoid(logit(f, 'base'))
+        if s < 0.5:
+            continue
+        reasons = '; '.join([WHY_HOUSEHOLD_LINK] + [WHY[k] for k in sorted(f, key=lambda k: -W[k] * f[k])
+                                                    if f[k] and WHY[k] and W[k] > 0])
+        for i in idx:
+            if s > score[i]:
+                score[i] = s
+                why[i] = reasons
+            ring[i] = 'H%05d' % (idx[0] + 1)
 
     # tiny deterministic tie-breaker so the 2% FPR threshold is not decided by ties
     out = []

@@ -34,6 +34,9 @@ Run the tests: `python -m unittest discover tests -v` (see `tests/README.md`).
   and an interpretable score. Every rule and its weight is listed in `SCORE_RULES`. A last step gives one ring id to
   flagged fragments of the same ring that union-find keeps apart (active in the same week, same kind of shared
   identifier, same shape); it changes ring ids only, never scores (`eval/experiments/task6_ring_reconstruction_results.md`).
+  Households applying together from one phone are discounted (Task 7); several such households that start within a
+  day of each other and all ask for the same uncommon amount are scored again as one group (Task 8,
+  `eval/experiments/task8_household_cells_results.md`).
 * `gen/generate.py`: the synthetic generator. Profile `default` (honest look-alikes plus five attack families) makes
   our submitted test set; profile `foreign` makes data under deliberately different assumptions, to measure how well
   the detector generalises (results in `eval/experiments/foreign_profile_results.md`).
@@ -65,6 +68,8 @@ used. In full:
     chose approach B restricted to already-flagged fragments, with all fraud scores left unchanged.
   * Task 7: asked for the honest-family false positives to be fixed with the fraud-ring evasion cost measured
     alongside, before and after.
+  * Task 8: asked for rings disguised as several households to be linked through coordination signals, evaluated
+    against the untuned honest families as well as the hard honest rows.
 
 | Team member |
 | --- |

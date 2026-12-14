@@ -46,3 +46,7 @@ in different weeks, at a different amount level, of a different size, linked by 
 `tests/test_family_burst.py` (Task 7): a family of 3 or 4 (one surname, one pin, own accounts) applying from one phone
 within two days gets no ring id; five people, a shared account, a shared SIM, different pin codes, different
 surnames, or a member applying twice still do.
+
+`tests/test_household_cells.py` (Task 8): three household cells that start within hours of each other and ask for
+nearly the same uncommon amount become one ring scored >= 0.5; one household alone, households with spread amounts,
+households days apart, and households matching an amount that everyone in the file asks for are not linked.
