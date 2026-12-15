@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 310" width="960" height="310" role="img" aria-labelledby="t d">
+<title id="t">How the detector works: five stages</title>
+<desc id="d">Animation: each stage lights up in turn: 5,000 applications, 4,330 people, 488 linked groups, 21 scoring rules, 39 rings flagged.</desc>
+<style>
+svg{fill:#1d2430}text{font-family:system-ui,-apple-system,&quot;Segoe UI&quot;,Roboto,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif}.grow{transform-box:fill-box;transform-origin:0 50%}.edge{fill:none;stroke-width:2;stroke-dasharray:1 1;stroke-dashoffset:0}
+@keyframes k0{0%{opacity:0}4.44%{opacity:0}7.22%{opacity:1}20.00%{opacity:1}23.89%{opacity:0}100%{opacity:0}}
+@keyframes k1{0%{opacity:0}6.67%{opacity:0}11.11%{opacity:1}93.33%{opacity:1}100%{opacity:0}}
+@keyframes k2{0%{transform:translateX(0);opacity:0}15.56%{transform:translateX(0);opacity:0}16.11%{transform:translateX(0);opacity:1}21.11%{transform:translateX(17px);opacity:1}21.67%{transform:translateX(17px);opacity:0}100%{transform:translateX(17px);opacity:0}}
+@keyframes k3{0%{opacity:0}21.11%{opacity:0}23.89%{opacity:1}36.67%{opacity:1}40.56%{opacity:0}100%{opacity:0}}
+@keyframes k4{0%{opacity:0}23.33%{opacity:0}27.78%{opacity:1}93.33%{opacity:1}100%{opacity:0}}
+@keyframes k5{0%{transform:translateX(0);opacity:0}32.22%{transform:translateX(0);opacity:0}32.78%{transform:translateX(0);opacity:1}37.78%{transform:translateX(17px);opacity:1}38.33%{transform:translateX(17px);opacity:0}100%{transform:translateX(17px);opacity:0}}
+@keyframes k6{0%{opacity:0}37.78%{opacity:0}40.56%{opacity:1}53.33%{opacity:1}57.22%{opacity:0}100%{opacity:0}}
+@keyframes k7{0%{opacity:0}40.00%{opacity:0}44.44%{opacity:1}93.33%{opacity:1}100%{opacity:0}}
+@keyframes k8{0%{transform:translateX(0);opacity:0}48.89%{transform:translateX(0);opacity:0}49.44%{transform:translateX(0);opacity:1}54.44%{transform:translateX(17px);opacity:1}55.00%{transform:translateX(17px);opacity:0}100%{transform:translateX(17px);opacity:0}}
+@keyframes k9{0%{opacity:0}54.44%{opacity:0}57.22%{opacity:1}70.00%{opacity:1}73.89%{opacity:0}100%{opacity:0}}
+@keyframes k10{0%{opacity:0}56.67%{opacity:0}61.11%{opacity:1}93.33%{opacity:1}100%{opacity:0}}
+@keyframes k11{0%{transform:translateX(0);opacity:0}65.56%{transform:translateX(0);opacity:0}66.11%{transform:translateX(0);opacity:1}71.11%{transform:translateX(17px);opacity:1}71.67%{transform:translateX(17px);opacity:0}100%{transform:translateX(17px);opacity:0}}
+@keyframes k12{0%{opacity:0}71.11%{opacity:0}73.89%{opacity:1}86.67%{opacity:1}90.56%{opacity:0}100%{opacity:0}}
+@keyframes k13{0%{opacity:0}73.33%{opacity:0}77.78%{opacity:1}93.33%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect x="0.5" y="0.5" width="959" height="309" rx="14" fill="#ffffff" stroke="#dde1e7"/>
+<text x="24" y="38" font-size="19" font-weight="700">How the detector works</text>
+<text x="24" y="62" font-size="13" fill="#5b6575">Five stages, standard library only. Numbers are the real counts on our 5,000-application test set (testcases/).</text>
+<rect x="24" y="92" width="164" height="150" rx="12" fill="#f4f6f9" stroke="#dde1e7"/>
+<rect class="a" style="animation:k0 9.00s linear infinite" x="24" y="92" width="164" height="150" rx="12" fill="#eaf2fd" stroke="#257de0" stroke-width="2"/>
+<circle cx="46" cy="116" r="11" fill="#1d2430"/><text x="46" y="120" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+<text x="64" y="121" font-size="14" font-weight="700">Applications</text>
+<g class="a" style="animation:k1 9.00s linear infinite"><text x="38" y="170" font-size="25" font-weight="750" fill="#1d2430">5,000</text><text x="38" y="190" font-size="12" fill="#5b6575">rows read from the CSV</text></g>
+<text x="38" y="226" font-size="11" fill="#5b6575">phone, SIM, account, name</text>
+<path d="M190 167 H210 M205 163 L210 167 L205 171" fill="none" stroke="#5b6575" stroke-width="1.5"/>
+<circle class="a" style="animation:k2 9.00s linear infinite" cx="191" cy="167" r="4" fill="#257de0"/>
+<rect x="213" y="92" width="164" height="150" rx="12" fill="#f4f6f9" stroke="#dde1e7"/>
+<rect class="a" style="animation:k3 9.00s linear infinite" x="213" y="92" width="164" height="150" rx="12" fill="#eaf2fd" stroke="#257de0" stroke-width="2"/>
+<circle cx="235" cy="116" r="11" fill="#1d2430"/><text x="235" y="120" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+<text x="253" y="121" font-size="14" font-weight="700">Entity resolution</text>
+<g class="a" style="animation:k4 9.00s linear infinite"><text x="227" y="170" font-size="25" font-weight="750" fill="#1d2430">4,330</text><text x="227" y="190" font-size="12" fill="#5b6575">distinct people</text></g>
+<text x="227" y="226" font-size="11" fill="#5b6575">fuzzy names + date of birth</text>
+<path d="M379 167 H399 M394 163 L399 167 L394 171" fill="none" stroke="#5b6575" stroke-width="1.5"/>
+<circle class="a" style="animation:k5 9.00s linear infinite" cx="380" cy="167" r="4" fill="#257de0"/>
+<rect x="402" y="92" width="164" height="150" rx="12" fill="#f4f6f9" stroke="#dde1e7"/>
+<rect class="a" style="animation:k6 9.00s linear infinite" x="402" y="92" width="164" height="150" rx="12" fill="#eaf2fd" stroke="#257de0" stroke-width="2"/>
+<circle cx="424" cy="116" r="11" fill="#1d2430"/><text x="424" y="120" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<text x="442" y="121" font-size="14" font-weight="700">Link graph</text>
+<g class="a" style="animation:k7 9.00s linear infinite"><text x="416" y="170" font-size="25" font-weight="750" fill="#1d2430">488</text><text x="416" y="190" font-size="12" fill="#5b6575">linked groups (2+ apps)</text></g>
+<text x="416" y="226" font-size="11" fill="#5b6575">union-find on shared ids</text>
+<path d="M568 167 H588 M583 163 L588 167 L583 171" fill="none" stroke="#5b6575" stroke-width="1.5"/>
+<circle class="a" style="animation:k8 9.00s linear infinite" cx="569" cy="167" r="4" fill="#257de0"/>
+<rect x="591" y="92" width="164" height="150" rx="12" fill="#f4f6f9" stroke="#dde1e7"/>
+<rect class="a" style="animation:k9 9.00s linear infinite" x="591" y="92" width="164" height="150" rx="12" fill="#eaf2fd" stroke="#257de0" stroke-width="2"/>
+<circle cx="613" cy="116" r="11" fill="#1d2430"/><text x="613" y="120" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+<text x="631" y="121" font-size="14" font-weight="700">Score each group</text>
+<g class="a" style="animation:k10 9.00s linear infinite"><text x="605" y="170" font-size="25" font-weight="750" fill="#1d2430">21 rules</text><text x="605" y="190" font-size="12" fill="#5b6575">15 raise, 6 discount</text></g>
+<text x="605" y="226" font-size="11" fill="#5b6575">written weights, plain reasons</text>
+<path d="M757 167 H777 M772 163 L777 167 L772 171" fill="none" stroke="#5b6575" stroke-width="1.5"/>
+<circle class="a" style="animation:k11 9.00s linear infinite" cx="758" cy="167" r="4" fill="#257de0"/>
+<rect x="780" y="92" width="164" height="150" rx="12" fill="#f4f6f9" stroke="#dde1e7"/>
+<rect class="a" style="animation:k12 9.00s linear infinite" x="780" y="92" width="164" height="150" rx="12" fill="#eaf2fd" stroke="#257de0" stroke-width="2"/>
+<circle cx="802" cy="116" r="11" fill="#1d2430"/><text x="802" y="120" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+<text x="820" y="121" font-size="14" font-weight="700">Flag rings</text>
+<g class="a" style="animation:k13 9.00s linear infinite"><text x="794" y="170" font-size="25" font-weight="750" fill="#b3261e">39</text><text x="794" y="190" font-size="12" fill="#5b6575">rings flagged</text></g>
+<text x="794" y="226" font-size="11" fill="#5b6575">257 applications</text>
+<text x="24" y="270" font-size="12" fill="#5b6575">Stage 4 discounts honest sharing (families, households, village web terminals) and runs a second pass for rings that share</text>
+<text x="24" y="288" font-size="12" fill="#5b6575">no phone, SIM or account (same bank branch and pin code). Every rule and weight is listed in SCORE_RULES in detector/core.py.</text>
+</svg>

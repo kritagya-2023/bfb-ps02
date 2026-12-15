@@ -87,3 +87,8 @@ sim_swap_takeover) pass the checker's validation in both honest populations and 
 
 `tests/test_ring_view.py` (submission preparation): the analyst ring view gives every flagged ring its own screen,
 fetches nothing from the network, writes the same bytes for the same input, and escapes names.
+
+`tests/test_readme_anims.py` (README animations): the three SVGs in `docs/anim/` are valid, have no scripts or
+external links, are under 60 KB, are rebuilt byte for byte by `tools/make_readme_anims.py`, and show what the frozen
+detector does on `testcases/`: the hero ring is a real flagged ring that matches one labelled ring exactly, the
+pipeline counts match the detector, and the scores match an independent run of `eval/evaluate.py`.

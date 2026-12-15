@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-labelledby="t d">
+<title id="t">Ring G02796: 6 applications linked through shared phones, SIMs and bank accounts</title>
+<desc id="d">Animation: 6 applications from different people appear in time order; each shared phone, SIM or bank account links two of them, and the detector flags the chain as one ring with risk 99%.</desc>
+<style>
+svg{fill:#1d2430}text{font-family:system-ui,-apple-system,&quot;Segoe UI&quot;,Roboto,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif}.grow{transform-box:fill-box;transform-origin:0 50%}.edge{fill:none;stroke-width:2;stroke-dasharray:1 1;stroke-dashoffset:0}
+@keyframes k0{0%{stroke-dashoffset:1}17.08%{stroke-dashoffset:1}21.67%{stroke-dashoffset:0}95.00%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes k1{0%{stroke-dashoffset:1}17.08%{stroke-dashoffset:1}21.67%{stroke-dashoffset:0}95.00%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes k2{0%{stroke-dashoffset:1}35.42%{stroke-dashoffset:1}40.00%{stroke-dashoffset:0}95.00%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes k3{0%{stroke-dashoffset:1}35.42%{stroke-dashoffset:1}40.00%{stroke-dashoffset:0}95.00%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes k4{0%{stroke-dashoffset:1}53.75%{stroke-dashoffset:1}58.33%{stroke-dashoffset:0}95.00%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes k5{0%{stroke-dashoffset:1}53.75%{stroke-dashoffset:1}58.33%{stroke-dashoffset:0}95.00%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes k6{0%{stroke-dashoffset:1}26.25%{stroke-dashoffset:1}30.83%{stroke-dashoffset:0}95.00%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes k7{0%{stroke-dashoffset:1}26.25%{stroke-dashoffset:1}30.83%{stroke-dashoffset:0}95.00%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes k8{0%{stroke-dashoffset:1}44.58%{stroke-dashoffset:1}49.17%{stroke-dashoffset:0}95.00%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes k9{0%{stroke-dashoffset:1}44.58%{stroke-dashoffset:1}49.17%{stroke-dashoffset:0}95.00%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes k10{0%{stroke-dashoffset:1}26.25%{stroke-dashoffset:1}30.83%{stroke-dashoffset:0}95.00%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes k11{0%{stroke-dashoffset:1}26.25%{stroke-dashoffset:1}30.83%{stroke-dashoffset:0}95.00%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes k12{0%{stroke-dashoffset:1}44.58%{stroke-dashoffset:1}49.17%{stroke-dashoffset:0}95.00%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes k13{0%{stroke-dashoffset:1}44.58%{stroke-dashoffset:1}49.17%{stroke-dashoffset:0}95.00%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes k14{0%{opacity:0}5.00%{opacity:0}8.75%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@keyframes k15{0%{opacity:0}14.17%{opacity:0}17.92%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@keyframes k16{0%{opacity:0}23.33%{opacity:0}27.08%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@keyframes k17{0%{opacity:0}32.50%{opacity:0}36.25%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@keyframes k18{0%{opacity:0}41.67%{opacity:0}45.42%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@keyframes k19{0%{opacity:0}50.83%{opacity:0}54.58%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@keyframes k20{0%{opacity:0}17.08%{opacity:0}20.00%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@keyframes k21{0%{opacity:0}35.42%{opacity:0}38.33%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@keyframes k22{0%{opacity:0}53.75%{opacity:0}56.67%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@keyframes k23{0%{opacity:0}26.25%{opacity:0}29.17%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@keyframes k24{0%{opacity:0}44.58%{opacity:0}47.50%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@keyframes k25{0%{opacity:0}26.25%{opacity:0}29.17%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@keyframes k26{0%{opacity:0}44.58%{opacity:0}47.50%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@keyframes k27{0%{opacity:0}62.50%{opacity:0}66.67%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@keyframes k28{0%{opacity:0}65.00%{opacity:0}69.17%{opacity:1}95.00%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect x="0.5" y="0.5" width="959" height="559" rx="14" fill="#ffffff" stroke="#dde1e7"/>
+<text x="24" y="38" font-size="19" font-weight="700">One ring, found by linking what applications share</text>
+<text x="24" y="62" font-size="13" fill="#5b6575">A real ring from our test set (testcases/), drawn from the frozen detector's own output. Applications arrive in time order.</text>
+<path d="M120 86 H904" stroke="#dde1e7" stroke-width="1.5"/>
+<path d="M898 82 L906 86 L898 90" fill="none" stroke="#5b6575" stroke-width="1.5"/>
+<text x="24" y="90" font-size="11" font-weight="600" fill="#5b6575">TIME</text>
+<text x="24" y="132" font-size="11" font-weight="600" fill="#5b6575">APPLICATION</text>
+<text x="24" y="242" font-size="11" font-weight="600" fill="#1f5fbf">PHONE</text>
+<text x="24" y="294" font-size="11" font-weight="600" fill="#7b3fbf">SIM</text>
+<text x="24" y="346" font-size="11" font-weight="600" fill="#c0561a">ACCOUNT</text>
+<path pathLength="1" class="edge" style="animation:k0 12.00s linear infinite" d="M188.0 174 C 188.0 214, 256.0 186, 256.0 226" stroke="#1f5fbf"/>
+<path pathLength="1" class="edge" style="animation:k1 12.00s linear infinite" d="M324.0 174 C 324.0 214, 256.0 186, 256.0 226" stroke="#1f5fbf"/>
+<path pathLength="1" class="edge" style="animation:k2 12.00s linear infinite" d="M460.0 174 C 460.0 214, 528.0 186, 528.0 226" stroke="#1f5fbf"/>
+<path pathLength="1" class="edge" style="animation:k3 12.00s linear infinite" d="M596.0 174 C 596.0 214, 528.0 186, 528.0 226" stroke="#1f5fbf"/>
+<path pathLength="1" class="edge" style="animation:k4 12.00s linear infinite" d="M732.0 174 C 732.0 214, 800.0 186, 800.0 226" stroke="#1f5fbf"/>
+<path pathLength="1" class="edge" style="animation:k5 12.00s linear infinite" d="M868.0 174 C 868.0 214, 800.0 186, 800.0 226" stroke="#1f5fbf"/>
+<path pathLength="1" class="edge" style="animation:k6 12.00s linear infinite" d="M324.0 174 C 324.0 214, 392.0 238, 392.0 278" stroke="#7b3fbf"/>
+<path pathLength="1" class="edge" style="animation:k7 12.00s linear infinite" d="M460.0 174 C 460.0 214, 392.0 238, 392.0 278" stroke="#7b3fbf"/>
+<path pathLength="1" class="edge" style="animation:k8 12.00s linear infinite" d="M596.0 174 C 596.0 214, 664.0 238, 664.0 278" stroke="#7b3fbf"/>
+<path pathLength="1" class="edge" style="animation:k9 12.00s linear infinite" d="M732.0 174 C 732.0 214, 664.0 238, 664.0 278" stroke="#7b3fbf"/>
+<path pathLength="1" class="edge" style="animation:k10 12.00s linear infinite" d="M324.0 174 C 324.0 214, 392.0 290, 392.0 330" stroke="#c0561a"/>
+<path pathLength="1" class="edge" style="animation:k11 12.00s linear infinite" d="M460.0 174 C 460.0 214, 392.0 290, 392.0 330" stroke="#c0561a"/>
+<path pathLength="1" class="edge" style="animation:k12 12.00s linear infinite" d="M596.0 174 C 596.0 214, 664.0 290, 664.0 330" stroke="#c0561a"/>
+<path pathLength="1" class="edge" style="animation:k13 12.00s linear infinite" d="M732.0 174 C 732.0 214, 664.0 290, 664.0 330" stroke="#c0561a"/>
+<g class="a" style="animation:k14 12.00s linear infinite">
+<rect x="124.0" y="104" width="128.0" height="70" rx="9" fill="#f4f6f9" stroke="#dde1e7"/>
+<text x="134.0" y="123" font-size="11" fill="#5b6575">18 Oct 20:12</text>
+<text x="134.0" y="142" font-size="13" font-weight="650">Mukesh Thakur</text>
+<text x="134.0" y="161" font-size="11" fill="#5b6575">pin 752003</text>
+<text x="243.0" y="161" font-size="11" font-weight="600" text-anchor="end">₹45,000</text>
+<circle cx="188.0" cy="174" r="3.5" fill="#1d2430"/></g>
+<g class="a" style="animation:k15 12.00s linear infinite">
+<rect x="260.0" y="104" width="128.0" height="70" rx="9" fill="#f4f6f9" stroke="#dde1e7"/>
+<text x="270.0" y="123" font-size="11" fill="#5b6575">19 Oct 07:50</text>
+<text x="270.0" y="142" font-size="13" font-weight="650">Rekha Nayak</text>
+<text x="270.0" y="161" font-size="11" fill="#5b6575">pin 444055</text>
+<text x="379.0" y="161" font-size="11" font-weight="600" text-anchor="end">₹50,000</text>
+<circle cx="324.0" cy="174" r="3.5" fill="#1d2430"/></g>
+<g class="a" style="animation:k16 12.00s linear infinite">
+<rect x="396.0" y="104" width="128.0" height="70" rx="9" fill="#f4f6f9" stroke="#dde1e7"/>
+<text x="406.0" y="123" font-size="11" fill="#5b6575">23 Oct 15:39</text>
+<text x="406.0" y="142" font-size="13" font-weight="650">Fatima Ali</text>
+<text x="406.0" y="161" font-size="11" fill="#5b6575">pin 752037</text>
+<text x="515.0" y="161" font-size="11" font-weight="600" text-anchor="end">₹30,000</text>
+<circle cx="460.0" cy="174" r="3.5" fill="#1d2430"/></g>
+<g class="a" style="animation:k17 12.00s linear infinite">
+<rect x="532.0" y="104" width="128.0" height="70" rx="9" fill="#f4f6f9" stroke="#dde1e7"/>
+<text x="542.0" y="123" font-size="11" fill="#5b6575">23 Oct 18:00</text>
+<text x="542.0" y="142" font-size="13" font-weight="650">Sangeeta Pillai</text>
+<text x="542.0" y="161" font-size="11" fill="#5b6575">pin 814060</text>
+<text x="651.0" y="161" font-size="11" font-weight="600" text-anchor="end">₹40,000</text>
+<circle cx="596.0" cy="174" r="3.5" fill="#1d2430"/></g>
+<g class="a" style="animation:k18 12.00s linear infinite">
+<rect x="668.0" y="104" width="128.0" height="70" rx="9" fill="#f4f6f9" stroke="#dde1e7"/>
+<text x="678.0" y="123" font-size="11" fill="#5b6575">24 Oct 13:11</text>
+<text x="678.0" y="142" font-size="13" font-weight="650">Santosh Nair</text>
+<text x="678.0" y="161" font-size="11" fill="#5b6575">pin 302015</text>
+<text x="787.0" y="161" font-size="11" font-weight="600" text-anchor="end">₹50,000</text>
+<circle cx="732.0" cy="174" r="3.5" fill="#1d2430"/></g>
+<g class="a" style="animation:k19 12.00s linear infinite">
+<rect x="804.0" y="104" width="128.0" height="70" rx="9" fill="#f4f6f9" stroke="#dde1e7"/>
+<text x="814.0" y="123" font-size="11" fill="#5b6575">28 Oct 01:13</text>
+<text x="814.0" y="142" font-size="13" font-weight="650">Manoj Hussain</text>
+<text x="814.0" y="161" font-size="11" fill="#5b6575">pin 841014</text>
+<text x="923.0" y="161" font-size="11" font-weight="600" text-anchor="end">₹40,000</text>
+<circle cx="868.0" cy="174" r="3.5" fill="#1d2430"/></g>
+<g class="a" style="animation:k20 12.00s linear infinite"><rect x="210.0" y="226" width="92" height="24" rx="12" fill="#1f5fbf"/><text x="256.0" y="242" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">Phone 1</text></g>
+<g class="a" style="animation:k21 12.00s linear infinite"><rect x="482.0" y="226" width="92" height="24" rx="12" fill="#1f5fbf"/><text x="528.0" y="242" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">Phone 2</text></g>
+<g class="a" style="animation:k22 12.00s linear infinite"><rect x="754.0" y="226" width="92" height="24" rx="12" fill="#1f5fbf"/><text x="800.0" y="242" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">Phone 3</text></g>
+<g class="a" style="animation:k23 12.00s linear infinite"><rect x="346.0" y="278" width="92" height="24" rx="12" fill="#7b3fbf"/><text x="392.0" y="294" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">SIM 1</text></g>
+<g class="a" style="animation:k24 12.00s linear infinite"><rect x="618.0" y="278" width="92" height="24" rx="12" fill="#7b3fbf"/><text x="664.0" y="294" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">SIM 2</text></g>
+<g class="a" style="animation:k25 12.00s linear infinite"><rect x="346.0" y="330" width="92" height="24" rx="12" fill="#c0561a"/><text x="392.0" y="346" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">Account 1</text></g>
+<g class="a" style="animation:k26 12.00s linear infinite"><rect x="618.0" y="330" width="92" height="24" rx="12" fill="#c0561a"/><text x="664.0" y="346" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">Account 2</text></g>
+<rect class="a" style="animation:k27 12.00s linear infinite" x="114" y="94" width="826" height="274" rx="14" fill="none" stroke="#b3261e" stroke-width="2" stroke-dasharray="7 5"/>
+<g class="a" style="animation:k28 12.00s linear infinite">
+<rect x="24" y="386" width="912" height="134" rx="12" fill="#fdeceb"/>
+<text x="44" y="416" font-size="17" font-weight="700" fill="#b3261e">Flagged: ring G02796 · risk 99%</text>
+<text x="44" y="440" font-size="13.5">6 applications by 6 different people, linked by 3 shared phones, 2 shared SIMs, 2 shared bank accounts. The detector's top reasons:</text>
+<text x="56" y="464" font-size="13">• One bank account appears under different branch codes</text>
+<text x="56" y="484" font-size="13">• Several different people are paid into the same bank account</text>
+<text x="56" y="504" font-size="13">• Every phone, SIM and account is reused exactly twice, in a chain</text>
+</g>
+<text x="24" y="544" font-size="11.5" fill="#5b6575">Test data check: these 6 applications are exactly labelled ring R11 (daisy_chain). The ring is chosen by a fixed rule in tools/make_readme_anims.py.</text>
+</svg>
