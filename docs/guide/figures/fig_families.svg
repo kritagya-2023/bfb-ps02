@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" width="1000" height="400" font-family="Inter, 'DejaVu Sans', Arial, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<rect x="10.0" y="10.0" width="138.0" height="44.0" rx="6" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
+<text x="79.0" y="37.0" font-size="14" fill="#257de0" text-anchor="middle" font-weight="bold">Shared bank account</text>
+<rect x="10.0" y="64.0" width="138.0" height="58.0" rx="6" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.2"/>
+<text x="79.0" y="89.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="bold">payout_mule</text>
+<text x="79.0" y="110.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">✓ caught</text>
+<rect x="10.0" y="130.0" width="138.0" height="58.0" rx="6" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.2"/>
+<text x="79.0" y="155.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="bold">mule_slow</text>
+<text x="79.0" y="176.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">✓ caught</text>
+<rect x="10.0" y="196.0" width="138.0" height="58.0" rx="6" fill="#fff3e0" stroke="#a35f00" stroke-width="1.2"/>
+<text x="79.0" y="221.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="bold">id_pack_mules</text>
+<text x="79.0" y="242.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">◐ ranked, split</text>
+<rect x="151.0" y="10.0" width="138.0" height="44.0" rx="6" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
+<text x="220.0" y="37.0" font-size="14" fill="#257de0" text-anchor="middle" font-weight="bold">Shared phone</text>
+<rect x="151.0" y="64.0" width="138.0" height="58.0" rx="6" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.2"/>
+<text x="220.0" y="89.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="bold">device_farm</text>
+<text x="220.0" y="110.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">✓ caught</text>
+<rect x="151.0" y="130.0" width="138.0" height="58.0" rx="6" fill="#fff3e0" stroke="#a35f00" stroke-width="1.2"/>
+<text x="220.0" y="155.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="bold">device_rotation</text>
+<text x="220.0" y="176.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">◐ ranked, split</text>
+<rect x="151.0" y="196.0" width="138.0" height="58.0" rx="6" fill="#fdecec" stroke="#c62828" stroke-width="1.2"/>
+<text x="220.0" y="221.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="bold">kyc_rental_agent</text>
+<text x="220.0" y="242.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">✗ missed</text>
+<rect x="151.0" y="262.0" width="138.0" height="58.0" rx="6" fill="#fff3e0" stroke="#a35f00" stroke-width="1.2"/>
+<text x="220.0" y="287.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="bold">household_cells</text>
+<text x="220.0" y="308.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">◐ partly grouped</text>
+<rect x="292.0" y="10.0" width="138.0" height="44.0" rx="6" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
+<text x="361.0" y="37.0" font-size="14" fill="#257de0" text-anchor="middle" font-weight="bold">Shared SIM</text>
+<rect x="292.0" y="64.0" width="138.0" height="58.0" rx="6" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.2"/>
+<text x="361.0" y="89.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="bold">sim_recycler</text>
+<text x="361.0" y="110.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">✓ caught</text>
+<rect x="433.0" y="10.0" width="138.0" height="44.0" rx="6" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
+<text x="502.0" y="37.0" font-size="14" fill="#257de0" text-anchor="middle" font-weight="bold">Same person</text>
+<rect x="433.0" y="64.0" width="138.0" height="58.0" rx="6" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.2"/>
+<text x="502.0" y="89.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="bold">identity_reuse</text>
+<text x="502.0" y="110.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">✓ caught</text>
+<rect x="574.0" y="10.0" width="138.0" height="44.0" rx="6" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
+<text x="643.0" y="37.0" font-size="14" fill="#257de0" text-anchor="middle" font-weight="bold">Chain of pairs</text>
+<rect x="574.0" y="64.0" width="138.0" height="58.0" rx="6" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.2"/>
+<text x="643.0" y="89.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="bold">daisy_chain</text>
+<text x="643.0" y="110.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">✓ caught</text>
+<rect x="715.0" y="10.0" width="138.0" height="44.0" rx="6" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
+<text x="784.0" y="37.0" font-size="14" fill="#257de0" text-anchor="middle" font-weight="bold">Several kinds</text>
+<rect x="715.0" y="64.0" width="138.0" height="58.0" rx="6" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.2"/>
+<text x="784.0" y="89.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="bold">big_ring</text>
+<text x="784.0" y="110.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">✓ caught</text>
+<rect x="715.0" y="130.0" width="138.0" height="58.0" rx="6" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.2"/>
+<text x="784.0" y="155.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="bold">org_sample_style</text>
+<text x="784.0" y="176.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">✓ caught</text>
+<rect x="715.0" y="196.0" width="138.0" height="58.0" rx="6" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.2"/>
+<text x="784.0" y="221.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="bold">sim_swap_takeover</text>
+<text x="784.0" y="242.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">✓ caught</text>
+<rect x="856.0" y="10.0" width="138.0" height="44.0" rx="6" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
+<text x="925.0" y="37.0" font-size="14" fill="#257de0" text-anchor="middle" font-weight="bold">Nothing shared</text>
+<rect x="856.0" y="64.0" width="138.0" height="58.0" rx="6" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.2"/>
+<text x="925.0" y="89.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="bold">sleeper_branch</text>
+<text x="925.0" y="110.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">✓ caught*</text>
+<text x="10.0" y="348.0" font-size="14" fill="#5b6576" text-anchor="start" font-weight="normal">✓ caught: recall ≥ 0.9 and ring recall ≥ 0.85.   ◐ ranked high, but rings are split into pieces</text>
+<text x="10.0" y="368.0" font-size="14" fill="#5b6576" text-anchor="start" font-weight="normal">(ring recall 0.63 for household_cells, 0.13 or less for the others).   ✗ missed (recall 0.10–0.17).</text>
+<text x="10.0" y="388.0" font-size="14" fill="#5b6576" text-anchor="start" font-weight="normal">* sleeper_branch is caught only because we wrote the soft stage for it; held out (LOFO) it is missed.</text>
+</svg>

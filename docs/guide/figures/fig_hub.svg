@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 395" width="1000" height="395" font-family="Inter, 'DejaVu Sans', Arial, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<line x1="270.0" y1="20.0" x2="270.0" y2="335.0" stroke="#e3e7ee" stroke-width="1"/>
+<text x="274.0" y="355.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">Sep</text>
+<line x1="503.3" y1="20.0" x2="503.3" y2="335.0" stroke="#e3e7ee" stroke-width="1"/>
+<text x="507.3" y="355.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">Oct</text>
+<line x1="744.4" y1="20.0" x2="744.4" y2="335.0" stroke="#e3e7ee" stroke-width="1"/>
+<text x="748.4" y="355.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">Nov</text>
+<text x="10.0" y="76.0" font-size="16" fill="#1d2430" text-anchor="start" font-weight="bold">Mule account (ring R17)</text>
+<text x="10.0" y="97.0" font-size="14" fill="#5b6576" text-anchor="start" font-weight="normal">11 people, busiest week 11</text>
+<text x="10.0" y="117.0" font-size="14" fill="#1d2430" text-anchor="start" font-weight="bold">share 1.00: a burst, links</text>
+<line x1="270.0" y1="92.0" x2="970.0" y2="92.0" stroke="#c9d1dd" stroke-width="1.2"/>
+<circle cx="386.7" cy="92.0" r="5" fill="#c62828" stroke="white" stroke-width="1"/>
+<circle cx="386.7" cy="87.0" r="5" fill="#c62828" stroke="white" stroke-width="1"/>
+<circle cx="386.7" cy="82.0" r="5" fill="#c62828" stroke="white" stroke-width="1"/>
+<circle cx="386.7" cy="77.0" r="5" fill="#c62828" stroke="white" stroke-width="1"/>
+<circle cx="386.7" cy="72.0" r="5" fill="#c62828" stroke="white" stroke-width="1"/>
+<circle cx="386.7" cy="67.0" r="5" fill="#c62828" stroke="white" stroke-width="1"/>
+<circle cx="386.7" cy="62.0" r="5" fill="#c62828" stroke="white" stroke-width="1"/>
+<circle cx="386.7" cy="57.0" r="5" fill="#c62828" stroke="white" stroke-width="1"/>
+<circle cx="386.7" cy="52.0" r="5" fill="#c62828" stroke="white" stroke-width="1"/>
+<circle cx="386.7" cy="47.0" r="5" fill="#c62828" stroke="white" stroke-width="1"/>
+<circle cx="394.4" cy="92.0" r="5" fill="#c62828" stroke="white" stroke-width="1"/>
+<text x="10.0" y="181.0" font-size="16" fill="#1d2430" text-anchor="start" font-weight="bold">One phone (ring R7)</text>
+<text x="10.0" y="202.0" font-size="14" fill="#5b6576" text-anchor="start" font-weight="normal">8 people, busiest week 8</text>
+<text x="10.0" y="222.0" font-size="14" fill="#1d2430" text-anchor="start" font-weight="bold">share 1.00: a burst, links</text>
+<line x1="270.0" y1="197.0" x2="970.0" y2="197.0" stroke="#c9d1dd" stroke-width="1.2"/>
+<circle cx="542.2" cy="197.0" r="5" fill="#a35f00" stroke="white" stroke-width="1"/>
+<circle cx="550.0" cy="197.0" r="5" fill="#a35f00" stroke="white" stroke-width="1"/>
+<circle cx="565.6" cy="197.0" r="5" fill="#a35f00" stroke="white" stroke-width="1"/>
+<circle cx="573.3" cy="197.0" r="5" fill="#a35f00" stroke="white" stroke-width="1"/>
+<circle cx="581.1" cy="197.0" r="5" fill="#a35f00" stroke="white" stroke-width="1"/>
+<circle cx="581.1" cy="192.0" r="5" fill="#a35f00" stroke="white" stroke-width="1"/>
+<circle cx="588.9" cy="197.0" r="5" fill="#a35f00" stroke="white" stroke-width="1"/>
+<circle cx="588.9" cy="192.0" r="5" fill="#a35f00" stroke="white" stroke-width="1"/>
+<text x="10.0" y="286.0" font-size="16" fill="#1d2430" text-anchor="start" font-weight="bold">Village-centre terminal</text>
+<text x="10.0" y="307.0" font-size="14" fill="#5b6576" text-anchor="start" font-weight="normal">28 people, busiest week 6</text>
+<text x="10.0" y="327.0" font-size="14" fill="#1d2430" text-anchor="start" font-weight="bold">share 0.21: a HUB, links nothing</text>
+<line x1="270.0" y1="302.0" x2="970.0" y2="302.0" stroke="#c9d1dd" stroke-width="1.2"/>
+<circle cx="277.8" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="308.9" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="371.1" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="386.7" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="402.2" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="425.6" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="433.3" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="448.9" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="503.3" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="550.0" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="565.6" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="588.9" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="588.9" cy="297.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="612.2" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="627.8" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="635.6" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="674.4" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="744.4" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="752.2" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="760.0" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="806.7" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="806.7" cy="297.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="830.0" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="837.8" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="837.8" cy="297.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="861.1" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="900.0" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<circle cx="915.6" cy="302.0" r="5" fill="#0a7d1f" stroke="white" stroke-width="1"/>
+<text x="270.0" y="382.0" font-size="14" fill="#5b6576" text-anchor="start" font-weight="normal">Each dot is one application (stacked when on the same day). Window: 1 Sep – 29 Nov 2026.</text>
+</svg>

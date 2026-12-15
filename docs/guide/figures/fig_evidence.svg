@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 390" width="1000" height="390" font-family="Inter, 'DejaVu Sans', Arial, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6576"/></marker></defs>
+<rect x="10.0" y="10.0" width="790.0" height="84.0" rx="8" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
+<text x="26.0" y="36.0" font-size="16.5" fill="#1d2430" text-anchor="start" font-weight="bold">Our families, our honest population</text>
+<text x="26.0" y="59.0" font-size="14.5" fill="#5b6576" text-anchor="start" font-weight="normal">not held out: we wrote a rule for each family</text>
+<text x="26.0" y="80.0" font-size="14.5" fill="#5b6576" text-anchor="start" font-weight="normal">d7, d11, d23, d42 (fresh seeds: 98.8)</text>
+<text x="784.0" y="60.0" font-size="22" fill="#257de0" text-anchor="end" font-weight="bold">98.1 – 99.7</text>
+<rect x="50.0" y="104.0" width="790.0" height="84.0" rx="8" fill="#efebfc" stroke="#5a3fd0" stroke-width="1.5"/>
+<text x="66.0" y="130.0" font-size="16.5" fill="#1d2430" text-anchor="start" font-weight="bold">Our families, a different honest population</text>
+<text x="66.0" y="153.0" font-size="14.5" fill="#5b6576" text-anchor="start" font-weight="normal">foreign profile, tuned on since Task 5</text>
+<text x="66.0" y="174.0" font-size="14.5" fill="#5b6576" text-anchor="start" font-weight="normal">f101, f202, f303 (fresh seeds: 90.6)</text>
+<text x="824.0" y="154.0" font-size="22" fill="#5a3fd0" text-anchor="end" font-weight="bold">90.6 – 94.2</text>
+<rect x="90.0" y="198.0" width="790.0" height="84.0" rx="8" fill="#fdeee6" stroke="#e8641f" stroke-width="1.5"/>
+<text x="106.0" y="224.0" font-size="16.5" fill="#1d2430" text-anchor="start" font-weight="bold">Families never seen while setting the weights</text>
+<text x="106.0" y="247.0" font-size="14.5" fill="#5b6576" text-anchor="start" font-weight="normal">leave-one-family-out (an upper bound)</text>
+<text x="106.0" y="268.0" font-size="14.5" fill="#5b6576" text-anchor="start" font-weight="normal">payout 61, chain 63, farm 49, identity 0, sleeper 0</text>
+<text x="864.0" y="248.0" font-size="22" fill="#e8641f" text-anchor="end" font-weight="bold">0 – 63 of 64 rings</text>
+<rect x="130.0" y="292.0" width="790.0" height="84.0" rx="8" fill="#fdecec" stroke="#c62828" stroke-width="1.5"/>
+<text x="146.0" y="318.0" font-size="16.5" fill="#1d2430" text-anchor="start" font-weight="bold">Families designed after the freeze</text>
+<text x="146.0" y="341.0" font-size="14.5" fill="#5b6576" text-anchor="start" font-weight="normal">one caught, one ranked, one missed</text>
+<text x="146.0" y="362.0" font-size="14.5" fill="#5b6576" text-anchor="start" font-weight="normal">our submitted test set with them: 81.7 (baseline 17.9)</text>
+<text x="904.0" y="342.0" font-size="22" fill="#c62828" text-anchor="end" font-weight="bold">73.3 – 85.1</text>
+<line x1="963.0" y1="20.0" x2="963.0" y2="375.0" stroke="#5b6576" stroke-width="2" marker-end="url(#arr)"/>
+<text x="983" y="198" font-size="14.5" fill="#5b6576" text-anchor="middle" transform="rotate(90 983 198)">further from our own data</text>
+</svg>

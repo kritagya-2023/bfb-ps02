@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" width="1000" height="400" font-family="Inter, 'DejaVu Sans', Arial, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6576"/></marker></defs>
+<rect x="10.0" y="10.0" width="480.0" height="380.0" rx="12" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.5"/>
+<text x="30.0" y="45.0" font-size="17" fill="#0a7d1f" text-anchor="start" font-weight="bold">HONEST: a family sharing one phone</text>
+<circle cx="95.0" cy="79.0" r="9" fill="#0a7d1f" stroke="white" stroke-width="0"/>
+<path d="M80.0,103.0 a15,13 0 0 1 30,0 v4 h-30 z" fill="#0a7d1f"/>
+<text x="95.0" y="124.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">Babita Nayak</text>
+<text x="95.0" y="142.0" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">1 Sep</text>
+<line x1="95.0" y1="150.0" x2="250.0" y2="196.0" stroke="#0a7d1f" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="245.0" cy="79.0" r="9" fill="#0a7d1f" stroke="white" stroke-width="0"/>
+<path d="M230.0,103.0 a15,13 0 0 1 30,0 v4 h-30 z" fill="#0a7d1f"/>
+<text x="245.0" y="124.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">Ramesh Nayak</text>
+<text x="245.0" y="142.0" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">9 Sep</text>
+<line x1="245.0" y1="150.0" x2="250.0" y2="196.0" stroke="#0a7d1f" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="395.0" cy="79.0" r="9" fill="#0a7d1f" stroke="white" stroke-width="0"/>
+<path d="M380.0,103.0 a15,13 0 0 1 30,0 v4 h-30 z" fill="#0a7d1f"/>
+<text x="395.0" y="124.0" font-size="13" fill="#1d2430" text-anchor="middle" font-weight="normal">Mukesh Nayak</text>
+<text x="395.0" y="142.0" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">11 Sep</text>
+<line x1="395.0" y1="150.0" x2="250.0" y2="196.0" stroke="#0a7d1f" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="239.0" y="200.0" width="22" height="38" rx="4" fill="#1d2430"/>
+<rect x="242.0" y="205.0" width="16" height="26" rx="1.5" fill="white" opacity="0.85"/>
+<text x="250.0" y="255.0" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">one phone</text>
+<text x="30.0" y="300.0" font-size="14.5" fill="#1d2430" text-anchor="start" font-weight="normal">• same surname, same pin code</text>
+<text x="30.0" y="318.9" font-size="14.5" fill="#1d2430" text-anchor="start" font-weight="normal">• each has their own SIM and bank account</text>
+<text x="30.0" y="337.7" font-size="14.5" fill="#1d2430" text-anchor="start" font-weight="normal">• applied days apart, small amounts</text>
+<text x="30.0" y="372.0" font-size="15" fill="#0a7d1f" text-anchor="start" font-weight="bold">Detector score: 0.008  (no ring)</text>
+<rect x="510.0" y="10.0" width="480.0" height="380.0" rx="12" fill="#fdecec" stroke="#c62828" stroke-width="1.5"/>
+<text x="530.0" y="45.0" font-size="17" fill="#c62828" text-anchor="start" font-weight="bold">FRAUD: a payout-mule ring</text>
+<circle cx="565.0" cy="79.0" r="9" fill="#c62828" stroke="white" stroke-width="0"/>
+<path d="M550.0,103.0 a15,13 0 0 1 30,0 v4 h-30 z" fill="#c62828"/>
+<text x="565.0" y="124.0" font-size="12.5" fill="#1d2430" text-anchor="middle" font-weight="normal">Vikram</text>
+<rect x="554.0" y="135.0" width="22" height="38" rx="4" fill="#6b7689"/>
+<rect x="557.0" y="140.0" width="16" height="26" rx="1.5" fill="white" opacity="0.85"/>
+<line x1="565.0" y1="176.0" x2="750.0" y2="208.0" stroke="#c62828" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="657.0" cy="79.0" r="9" fill="#c62828" stroke="white" stroke-width="0"/>
+<path d="M642.0,103.0 a15,13 0 0 1 30,0 v4 h-30 z" fill="#c62828"/>
+<text x="657.0" y="124.0" font-size="12.5" fill="#1d2430" text-anchor="middle" font-weight="normal">Bhupen</text>
+<rect x="646.0" y="135.0" width="22" height="38" rx="4" fill="#6b7689"/>
+<rect x="649.0" y="140.0" width="16" height="26" rx="1.5" fill="white" opacity="0.85"/>
+<line x1="657.0" y1="176.0" x2="750.0" y2="208.0" stroke="#c62828" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="749.0" cy="79.0" r="9" fill="#c62828" stroke="white" stroke-width="0"/>
+<path d="M734.0,103.0 a15,13 0 0 1 30,0 v4 h-30 z" fill="#c62828"/>
+<text x="749.0" y="124.0" font-size="12.5" fill="#1d2430" text-anchor="middle" font-weight="normal">Shabana</text>
+<rect x="738.0" y="135.0" width="22" height="38" rx="4" fill="#6b7689"/>
+<rect x="741.0" y="140.0" width="16" height="26" rx="1.5" fill="white" opacity="0.85"/>
+<line x1="749.0" y1="176.0" x2="750.0" y2="208.0" stroke="#c62828" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="841.0" cy="79.0" r="9" fill="#c62828" stroke="white" stroke-width="0"/>
+<path d="M826.0,103.0 a15,13 0 0 1 30,0 v4 h-30 z" fill="#c62828"/>
+<text x="841.0" y="124.0" font-size="12.5" fill="#1d2430" text-anchor="middle" font-weight="normal">Rajesh</text>
+<rect x="830.0" y="135.0" width="22" height="38" rx="4" fill="#6b7689"/>
+<rect x="833.0" y="140.0" width="16" height="26" rx="1.5" fill="white" opacity="0.85"/>
+<line x1="841.0" y1="176.0" x2="750.0" y2="208.0" stroke="#c62828" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="933.0" cy="79.0" r="9" fill="#c62828" stroke="white" stroke-width="0"/>
+<path d="M918.0,103.0 a15,13 0 0 1 30,0 v4 h-30 z" fill="#c62828"/>
+<text x="933.0" y="124.0" font-size="12.5" fill="#1d2430" text-anchor="middle" font-weight="normal">Usha</text>
+<rect x="922.0" y="135.0" width="22" height="38" rx="4" fill="#6b7689"/>
+<rect x="925.0" y="140.0" width="16" height="26" rx="1.5" fill="white" opacity="0.85"/>
+<line x1="933.0" y1="176.0" x2="750.0" y2="208.0" stroke="#c62828" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M728.0,224.0 l22,-12 l22,12 z" fill="#e8641f"/>
+<rect x="728.0" y="225.0" width="44" height="24" fill="#e8641f" opacity="0.25"/>
+<rect x="733.0" y="227.0" width="5" height="20" fill="#e8641f"/>
+<rect x="743.5" y="227.0" width="5" height="20" fill="#e8641f"/>
+<rect x="754.0" y="227.0" width="5" height="20" fill="#e8641f"/>
+<rect x="764.5" y="227.0" width="5" height="20" fill="#e8641f"/>
+<rect x="726.0" y="248.0" width="48" height="4" fill="#e8641f"/>
+<text x="750.0" y="270.0" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">one mule account</text>
+<text x="530.0" y="300.0" font-size="14.5" fill="#1d2430" text-anchor="start" font-weight="normal">• 11 different people, 11 different phones</text>
+<text x="530.0" y="318.9" font-size="14.5" fill="#1d2430" text-anchor="start" font-weight="normal">• all paid into the SAME bank account</text>
+<text x="530.0" y="337.7" font-size="14.5" fill="#1d2430" text-anchor="start" font-weight="normal">• all within 5 hours, high amounts</text>
+<text x="530.0" y="372.0" font-size="15" fill="#c62828" text-anchor="start" font-weight="bold">Detector score: 0.99  (ring G00850)</text>
+</svg>

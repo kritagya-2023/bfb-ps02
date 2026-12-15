@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 320" width="1000" height="320" font-family="Inter, 'DejaVu Sans', Arial, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6576"/></marker></defs>
+<text x="20.0" y="25.0" font-size="13.5" fill="#5b6576" text-anchor="start" font-weight="normal">True ring: members 1–6.  Red = in our predicted ring, grey = left out, green H = honest person we added.</text>
+<text x="20.0" y="62.0" font-size="14.5" fill="#1d2430" text-anchor="start" font-weight="bold">Prediction A: all 6 members + 1 honest person</text>
+<circle cx="40.0" cy="92.0" r="18" fill="#c62828" stroke="white" stroke-width="2"/>
+<text x="40.0" y="97.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">1</text>
+<circle cx="92.0" cy="92.0" r="18" fill="#c62828" stroke="white" stroke-width="2"/>
+<text x="92.0" y="97.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">2</text>
+<circle cx="144.0" cy="92.0" r="18" fill="#c62828" stroke="white" stroke-width="2"/>
+<text x="144.0" y="97.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">3</text>
+<circle cx="196.0" cy="92.0" r="18" fill="#c62828" stroke="white" stroke-width="2"/>
+<text x="196.0" y="97.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">4</text>
+<circle cx="248.0" cy="92.0" r="18" fill="#c62828" stroke="white" stroke-width="2"/>
+<text x="248.0" y="97.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">5</text>
+<circle cx="300.0" cy="92.0" r="18" fill="#c62828" stroke="white" stroke-width="2"/>
+<text x="300.0" y="97.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">6</text>
+<circle cx="352.0" cy="92.0" r="18" fill="#0a7d1f" stroke="white" stroke-width="2"/>
+<text x="352.0" y="97.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">H</text>
+<rect x="470.0" y="72.0" width="510.0" height="40.0" rx="8" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.5"/>
+<text x="485.0" y="98.0" font-size="14" fill="#0a7d1f" text-anchor="start" font-weight="bold">overlap 6 / union 7 = 0.86  →  MATCH</text>
+<text x="20.0" y="152.0" font-size="14.5" fill="#1d2430" text-anchor="start" font-weight="bold">Prediction B: 3 of the 6 members</text>
+<circle cx="40.0" cy="182.0" r="18" fill="#c62828" stroke="white" stroke-width="2"/>
+<text x="40.0" y="187.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">1</text>
+<circle cx="92.0" cy="182.0" r="18" fill="#c62828" stroke="white" stroke-width="2"/>
+<text x="92.0" y="187.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">2</text>
+<circle cx="144.0" cy="182.0" r="18" fill="#c62828" stroke="white" stroke-width="2"/>
+<text x="144.0" y="187.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">3</text>
+<circle cx="196.0" cy="182.0" r="18" fill="#d7dce4" stroke="white" stroke-width="2"/>
+<text x="196.0" y="187.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">4</text>
+<circle cx="248.0" cy="182.0" r="18" fill="#d7dce4" stroke="white" stroke-width="2"/>
+<text x="248.0" y="187.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">5</text>
+<circle cx="300.0" cy="182.0" r="18" fill="#d7dce4" stroke="white" stroke-width="2"/>
+<text x="300.0" y="187.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">6</text>
+<rect x="470.0" y="162.0" width="510.0" height="40.0" rx="8" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.5"/>
+<text x="485.0" y="188.0" font-size="14" fill="#0a7d1f" text-anchor="start" font-weight="bold">overlap 3 / union 6 = 0.50  →  MATCH (just)</text>
+<text x="20.0" y="242.0" font-size="14.5" fill="#1d2430" text-anchor="start" font-weight="bold">Prediction C: 2 of the 6 members (a fragment)</text>
+<circle cx="40.0" cy="272.0" r="18" fill="#c62828" stroke="white" stroke-width="2"/>
+<text x="40.0" y="277.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">1</text>
+<circle cx="92.0" cy="272.0" r="18" fill="#c62828" stroke="white" stroke-width="2"/>
+<text x="92.0" y="277.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">2</text>
+<circle cx="144.0" cy="272.0" r="18" fill="#d7dce4" stroke="white" stroke-width="2"/>
+<text x="144.0" y="277.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">3</text>
+<circle cx="196.0" cy="272.0" r="18" fill="#d7dce4" stroke="white" stroke-width="2"/>
+<text x="196.0" y="277.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">4</text>
+<circle cx="248.0" cy="272.0" r="18" fill="#d7dce4" stroke="white" stroke-width="2"/>
+<text x="248.0" y="277.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">5</text>
+<circle cx="300.0" cy="272.0" r="18" fill="#d7dce4" stroke="white" stroke-width="2"/>
+<text x="300.0" y="277.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">6</text>
+<rect x="470.0" y="252.0" width="510.0" height="40.0" rx="8" fill="#fdecec" stroke="#c62828" stroke-width="1.5"/>
+<text x="485.0" y="278.0" font-size="14" fill="#c62828" text-anchor="start" font-weight="bold">overlap 2 / union 6 = 0.33  →  NO MATCH</text>
+</svg>

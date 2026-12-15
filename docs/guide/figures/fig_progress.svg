@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" width="1000" height="400" font-family="Inter, 'DejaVu Sans', Arial, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<line x1="70.0" y1="338.0" x2="775.0" y2="338.0" stroke="#eceff4" stroke-width="1"/>
+<text x="60.0" y="343.0" font-size="15" fill="#5b6576" text-anchor="end" font-weight="normal">60</text>
+<line x1="70.0" y1="259.8" x2="775.0" y2="259.8" stroke="#eceff4" stroke-width="1"/>
+<text x="60.0" y="264.8" font-size="15" fill="#5b6576" text-anchor="end" font-weight="normal">70</text>
+<line x1="70.0" y1="181.5" x2="775.0" y2="181.5" stroke="#eceff4" stroke-width="1"/>
+<text x="60.0" y="186.5" font-size="15" fill="#5b6576" text-anchor="end" font-weight="normal">80</text>
+<line x1="70.0" y1="103.2" x2="775.0" y2="103.2" stroke="#eceff4" stroke-width="1"/>
+<text x="60.0" y="108.2" font-size="15" fill="#5b6576" text-anchor="end" font-weight="normal">90</text>
+<line x1="70.0" y1="25.0" x2="775.0" y2="25.0" stroke="#eceff4" stroke-width="1"/>
+<text x="60.0" y="30.0" font-size="15" fill="#5b6576" text-anchor="end" font-weight="normal">100</text>
+<text x="70.0" y="361.0" font-size="15" fill="#5b6576" text-anchor="middle" font-weight="normal">T3</text>
+<text x="134.1" y="361.0" font-size="15" fill="#5b6576" text-anchor="middle" font-weight="normal">T4</text>
+<text x="198.2" y="361.0" font-size="15" fill="#5b6576" text-anchor="middle" font-weight="normal">T5</text>
+<text x="262.3" y="361.0" font-size="15" fill="#5b6576" text-anchor="middle" font-weight="normal">T6</text>
+<text x="326.4" y="361.0" font-size="15" fill="#5b6576" text-anchor="middle" font-weight="normal">T7</text>
+<text x="390.5" y="361.0" font-size="15" fill="#5b6576" text-anchor="middle" font-weight="normal">T8</text>
+<text x="454.5" y="361.0" font-size="15" fill="#5b6576" text-anchor="middle" font-weight="normal">T9</text>
+<text x="518.6" y="361.0" font-size="15" fill="#5b6576" text-anchor="middle" font-weight="normal">T10</text>
+<text x="582.7" y="361.0" font-size="15" fill="#5b6576" text-anchor="middle" font-weight="normal">T11</text>
+<text x="646.8" y="361.0" font-size="15" fill="#5b6576" text-anchor="middle" font-weight="normal">T12</text>
+<text x="710.9" y="361.0" font-size="15" fill="#5b6576" text-anchor="middle" font-weight="normal">T13</text>
+<text x="775.0" y="361.0" font-size="15" fill="#5b6576" text-anchor="middle" font-weight="normal">T14</text>
+<text x="70.0" y="380.0" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">(= v0)</text>
+<line x1="70.0" y1="338.0" x2="775.0" y2="338.0" stroke="#5b6576" stroke-width="1.2"/>
+<text x="422.5" y="396.0" font-size="15" fill="#1d2430" text-anchor="middle" font-weight="normal">after task</text>
+<text x="20" y="181.5" font-size="15" fill="#1d2430" text-anchor="middle" transform="rotate(-90 20 181.5)">official score (mean)</text>
+<polyline points="70.0,40.8 134.1,40.8 198.2,40.8 262.3,37.1 326.4,34.0 390.5,34.0 454.5,34.0 518.6,34.0 582.7,34.0 646.8,34.0 710.9,34.0 775.0,34.0" fill="none" stroke="#257de0" stroke-width="2.5"/>
+<circle cx="70.0" cy="40.8" r="5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<circle cx="134.1" cy="40.8" r="5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<circle cx="198.2" cy="40.8" r="5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<circle cx="262.3" cy="37.1" r="5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<circle cx="326.4" cy="34.0" r="5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<circle cx="390.5" cy="34.0" r="5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<circle cx="454.5" cy="34.0" r="5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<circle cx="518.6" cy="34.0" r="5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<circle cx="582.7" cy="34.0" r="5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<circle cx="646.8" cy="34.0" r="5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<circle cx="710.9" cy="34.0" r="5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<circle cx="775.0" cy="34.0" r="5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<text x="789.0" y="39.0" font-size="15" fill="#257de0" text-anchor="start" font-weight="bold">98.9  default population</text>
+<text x="789.0" y="58.0" font-size="14" fill="#5b6576" text-anchor="start" font-weight="normal">(4 datasets)</text>
+<polyline points="70.0,287.7 134.1,223.8 198.2,197.7 262.3,88.1 326.4,88.1 390.5,88.1 454.5,88.1 518.6,88.9 582.7,88.9 646.8,88.9 710.9,87.1 775.0,87.1" fill="none" stroke="#e8641f" stroke-width="2.5"/>
+<circle cx="70.0" cy="287.7" r="5" fill="#e8641f" stroke="white" stroke-width="1.5"/>
+<circle cx="134.1" cy="223.8" r="5" fill="#e8641f" stroke="white" stroke-width="1.5"/>
+<circle cx="198.2" cy="197.7" r="5" fill="#e8641f" stroke="white" stroke-width="1.5"/>
+<circle cx="262.3" cy="88.1" r="5" fill="#e8641f" stroke="white" stroke-width="1.5"/>
+<circle cx="326.4" cy="88.1" r="5" fill="#e8641f" stroke="white" stroke-width="1.5"/>
+<circle cx="390.5" cy="88.1" r="5" fill="#e8641f" stroke="white" stroke-width="1.5"/>
+<circle cx="454.5" cy="88.1" r="5" fill="#e8641f" stroke="white" stroke-width="1.5"/>
+<circle cx="518.6" cy="88.9" r="5" fill="#e8641f" stroke="white" stroke-width="1.5"/>
+<circle cx="582.7" cy="88.9" r="5" fill="#e8641f" stroke="white" stroke-width="1.5"/>
+<circle cx="646.8" cy="88.9" r="5" fill="#e8641f" stroke="white" stroke-width="1.5"/>
+<circle cx="710.9" cy="87.1" r="5" fill="#e8641f" stroke="white" stroke-width="1.5"/>
+<circle cx="775.0" cy="87.1" r="5" fill="#e8641f" stroke="white" stroke-width="1.5"/>
+<text x="789.0" y="92.1" font-size="15" fill="#e8641f" text-anchor="start" font-weight="bold">92.1  foreign population</text>
+<text x="789.0" y="111.1" font-size="14" fill="#5b6576" text-anchor="start" font-weight="normal">(3 datasets)</text>
+<text x="70.0" y="311.7" font-size="14.5" fill="#e8641f" text-anchor="middle" font-weight="bold">66.4</text>
+<text x="134.1" y="247.8" font-size="14.5" fill="#e8641f" text-anchor="middle" font-weight="bold">74.6</text>
+<text x="198.2" y="221.7" font-size="14.5" fill="#e8641f" text-anchor="middle" font-weight="bold">77.9</text>
+<text x="270.3" y="112.1" font-size="14.5" fill="#e8641f" text-anchor="start" font-weight="bold">91.9</text>
+<text x="130.1" y="189.8" font-size="14" fill="#5b6576" text-anchor="middle" font-weight="normal">SIM rule</text>
+<text x="194.2" y="179.7" font-size="14" fill="#5b6576" text-anchor="middle" font-weight="normal">strangers</text>
+<text x="258.3" y="72.1" font-size="14" fill="#5b6576" text-anchor="middle" font-weight="normal">fragment merge</text>
+</svg>

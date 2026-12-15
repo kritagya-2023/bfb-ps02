@@ -1,0 +1,99 @@
+/* Print styling for the beginner guide (A4). Used by build_guide.sh. */
+@page {
+  size: A4;
+  margin: 14mm 14mm 15mm 14mm;
+  @bottom-center { content: counter(page); font-family: Inter, "DejaVu Sans", sans-serif; font-size: 8.5pt; color: #8a93a3; }
+  @bottom-right { content: "PS-02 beginner guide · kpn_balance"; font-family: Inter, "DejaVu Sans", sans-serif; font-size: 7.5pt; color: #b0b7c3; }
+}
+@page :first { @bottom-center { content: none; } @bottom-right { content: none; } }
+
+body {
+  font-family: Inter, "Noto Sans", "DejaVu Sans", Arial, sans-serif;
+  font-size: 9.8pt; line-height: 1.47; color: #1d2430;
+  max-width: none; margin: 0; padding: 0;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+header#title-block-header { display: none; }
+
+/* Chapters start on a new page */
+h1 { font-size: 21pt; line-height: 1.2; margin: 0 0 10pt; padding-bottom: 6pt; border-bottom: 3px solid #257de0;
+     break-before: page; color: #10233f; }
+h2 { font-size: 13.5pt; margin: 14pt 0 4pt; color: #10233f; break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 13pt 0 4pt; color: #1d2430; break-after: avoid; }
+h4 { font-size: 10.4pt; margin: 10pt 0 3pt; break-after: avoid; }
+p, li { margin: 4pt 0; }
+ul, ol { padding-left: 18pt; }
+strong { color: #10233f; }
+
+/* Table of contents */
+nav#TOC { break-after: page; }
+nav#TOC::before { content: "Contents"; display: block; font-size: 21pt; font-weight: 700; color: #10233f;
+                  border-bottom: 3px solid #257de0; padding-bottom: 6pt; margin-bottom: 10pt; }
+nav#TOC ul { list-style: none; padding-left: 0; margin: 0; }
+nav#TOC > ul { columns: 2; column-gap: 10mm; }
+nav#TOC > ul > li { break-inside: avoid-column; }
+nav#TOC > ul > li { margin: 7pt 0 2pt; font-weight: 600; font-size: 10.5pt; }
+nav#TOC > ul > li > ul { margin-left: 16pt; }
+nav#TOC > ul > li > ul > li { font-weight: 400; font-size: 9.2pt; margin: 1pt 0; }
+nav#TOC a { color: #1d2430; }
+
+/* Tables */
+col { width: auto !important; }
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 8pt; font-size: 8.6pt; line-height: 1.35; break-inside: auto; }
+th, td { border: 1px solid #dde1e7; padding: 2.8pt 5pt; vertical-align: top; text-align: left; }
+th { background: #eef3fb; color: #10233f; }
+tr { break-inside: avoid; }
+tbody tr:nth-child(even) td { background: #fafbfd; }
+caption { caption-side: top; text-align: left; font-weight: 600; font-size: 9pt; color: #4a5568; margin-bottom: 3pt; }
+
+/* Code */
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.6pt; background: #f2f4f8; padding: 0 2.5pt; border-radius: 2pt; }
+pre { background: #f6f8fb; border: 1px solid #e3e7ee; border-radius: 4pt; padding: 7pt 9pt; font-size: 8.4pt;
+      line-height: 1.45; white-space: pre-wrap; break-inside: avoid; }
+pre code { background: none; padding: 0; font-size: 8.4pt; }
+a { color: #1f5fbf; text-decoration: none; word-break: break-word; }
+hr { border: none; border-top: 1px solid #dde1e7; margin: 12pt 0; }
+
+/* Figures */
+figure { margin: 8pt 0 10pt; text-align: center; break-inside: avoid; }
+figure img { max-width: 100%; }
+figcaption { font-size: 8.8pt; color: #4a5568; margin-top: 4pt; text-align: center; font-style: italic; }
+img.shot { border: 1px solid #dde1e7; border-radius: 4pt; }
+
+/* Callout boxes: ::: {.box .key} ... ::: */
+.box { border-radius: 5pt; padding: 7pt 11pt; margin: 9pt 0; break-inside: avoid; border-left: 4px solid; }
+.box > :first-child { margin-top: 0; }
+.box > :last-child { margin-bottom: 0; }
+.box p.boxtitle, .box .boxtitle { font-weight: 700; font-size: 9.2pt; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 3pt; }
+.key   { background: #eef5ff; border-color: #257de0; }
+.key .boxtitle { color: #1f5fbf; }
+.why   { background: #f3f0ff; border-color: #6a4ce2; }
+.why .boxtitle { color: #5236c4; }
+.learn { background: #ecf8f1; border-color: #008a17; }
+.learn .boxtitle { color: #006e12; }
+.warn  { background: #fff6e8; border-color: #e08a00; }
+.warn .boxtitle { color: #a35f00; }
+.infer { background: #f6f6f6; border-color: #8a93a3; }
+.infer .boxtitle { color: #4a5568; }
+.check { background: #fafbfd; border: 1px dashed #b8c2d3; border-left: 4px solid #b8c2d3; }
+.check .boxtitle { color: #4a5568; }
+
+/* Inline labels */
+.tag { display: inline-block; font-size: 7.6pt; font-weight: 700; padding: 0 4pt; border-radius: 3pt; letter-spacing: 0.03em; vertical-align: 1pt; }
+.tag.inferred { background: #e9ebef; color: #4a5568; }
+.tag.verified { background: #e3f4e8; color: #006e12; }
+.tag.new { background: #e8f0fd; color: #1f5fbf; }
+
+/* Task cards in chapter 5 */
+.task { border: 1px solid #dde1e7; border-radius: 6pt; padding: 2pt 11pt 6pt; margin: 10pt 0 12pt; }
+.task h3 { margin-top: 8pt; font-size: 13pt; color: #10233f; }
+.task dl { margin: 2pt 0; }
+
+/* Q&A in chapter 12 */
+.qa p:first-child { font-weight: 600; color: #10233f; margin-bottom: 1pt; }
+.qa { margin: 6pt 0 8pt; break-inside: avoid; }
+
+.small { font-size: 8.8pt; color: #4a5568; }
+.pagebreak { break-before: page; }
+.nobreak { break-inside: avoid; }
+.keep { break-inside: avoid; }

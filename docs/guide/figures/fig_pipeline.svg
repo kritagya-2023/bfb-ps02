@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 628" width="1020" height="628" font-family="Inter, 'DejaVu Sans', Arial, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6576"/></marker></defs>
+<rect x="52.0" y="72.0" width="420.0" height="84.0" rx="9" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="79.0" cy="102.0" r="16" fill="#257de0" stroke="white" stroke-width="0"/>
+<text x="79.0" y="108.0" font-size="16" fill="white" text-anchor="middle" font-weight="bold">0</text>
+<text x="106.0" y="102.0" font-size="18" fill="#1d2430" text-anchor="start" font-weight="bold">Clean identifiers</text>
+<text x="106.0" y="126.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">trim and lower-case the device,</text>
+<text x="106.0" y="145.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">SIM and account ids</text>
+<rect x="368.0" y="83.0" width="94.0" height="26.0" rx="13" fill="white" stroke="#257de0" stroke-width="1.2"/>
+<text x="415.0" y="101.0" font-size="13.5" fill="#257de0" text-anchor="middle" font-weight="bold">v0</text>
+<line x1="262.0" y1="156.0" x2="262.0" y2="171.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="52.0" y="172.0" width="420.0" height="84.0" rx="9" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="79.0" cy="202.0" r="16" fill="#257de0" stroke="white" stroke-width="0"/>
+<text x="79.0" y="208.0" font-size="16" fill="white" text-anchor="middle" font-weight="bold">1</text>
+<text x="106.0" y="202.0" font-size="18" fill="#1d2430" text-anchor="start" font-weight="bold">Turn names round</text>
+<text x="106.0" y="226.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">which word is the surname?</text>
+<text x="106.0" y="245.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">(counted over the whole file)</text>
+<rect x="368.0" y="183.0" width="94.0" height="26.0" rx="13" fill="white" stroke="#257de0" stroke-width="1.2"/>
+<text x="415.0" y="201.0" font-size="13.5" fill="#257de0" text-anchor="middle" font-weight="bold">Task 10</text>
+<line x1="262.0" y1="256.0" x2="262.0" y2="271.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="52.0" y="272.0" width="420.0" height="84.0" rx="9" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="79.0" cy="302.0" r="16" fill="#257de0" stroke="white" stroke-width="0"/>
+<text x="79.0" y="308.0" font-size="16" fill="white" text-anchor="middle" font-weight="bold">2</text>
+<text x="106.0" y="302.0" font-size="18" fill="#1d2430" text-anchor="start" font-weight="bold">Same person?</text>
+<text x="106.0" y="326.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">date-of-birth key + name match;</text>
+<text x="106.0" y="345.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">fuzzy matches only within 7 days</text>
+<rect x="368.0" y="283.0" width="94.0" height="26.0" rx="13" fill="white" stroke="#257de0" stroke-width="1.2"/>
+<text x="415.0" y="301.0" font-size="13.5" fill="#257de0" text-anchor="middle" font-weight="bold">v0, 2, 14</text>
+<line x1="262.0" y1="356.0" x2="262.0" y2="371.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="52.0" y="372.0" width="420.0" height="84.0" rx="9" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="79.0" cy="402.0" r="16" fill="#257de0" stroke="white" stroke-width="0"/>
+<text x="79.0" y="408.0" font-size="16" fill="white" text-anchor="middle" font-weight="bold">3</text>
+<text x="106.0" y="402.0" font-size="18" fill="#1d2430" text-anchor="start" font-weight="bold">Link keys</text>
+<text x="106.0" y="426.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">device, SIM, account and person link;</text>
+<text x="106.0" y="445.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">hubs and blanks link nothing; 21-day gap</text>
+<rect x="368.0" y="383.0" width="94.0" height="26.0" rx="13" fill="white" stroke="#257de0" stroke-width="1.2"/>
+<text x="415.0" y="401.0" font-size="13.5" fill="#257de0" text-anchor="middle" font-weight="bold">Task 13</text>
+<line x1="262.0" y1="456.0" x2="262.0" y2="471.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="52.0" y="472.0" width="420.0" height="84.0" rx="9" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="79.0" cy="502.0" r="16" fill="#257de0" stroke="white" stroke-width="0"/>
+<text x="79.0" y="508.0" font-size="16" fill="white" text-anchor="middle" font-weight="bold">4</text>
+<text x="106.0" y="502.0" font-size="18" fill="#1d2430" text-anchor="start" font-weight="bold">Union-find</text>
+<text x="106.0" y="526.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">linked applications become</text>
+<text x="106.0" y="545.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">one hard group</text>
+<rect x="368.0" y="483.0" width="94.0" height="26.0" rx="13" fill="white" stroke="#257de0" stroke-width="1.2"/>
+<text x="415.0" y="501.0" font-size="13.5" fill="#257de0" text-anchor="middle" font-weight="bold">v0</text>
+<rect x="548.0" y="72.0" width="420.0" height="84.0" rx="9" fill="#efebfc" stroke="#5a3fd0" stroke-width="1.5"/>
+<circle cx="575.0" cy="102.0" r="16" fill="#5a3fd0" stroke="white" stroke-width="0"/>
+<text x="575.0" y="108.0" font-size="16" fill="white" text-anchor="middle" font-weight="bold">5</text>
+<text x="602.0" y="102.0" font-size="18" fill="#1d2430" text-anchor="start" font-weight="bold">Score each group</text>
+<text x="602.0" y="126.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">busy-district check; −4 + Σ weights</text>
+<text x="602.0" y="145.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">→ sigmoid; ring id G if score ≥ 0.5</text>
+<rect x="864.0" y="83.0" width="94.0" height="26.0" rx="13" fill="white" stroke="#5a3fd0" stroke-width="1.2"/>
+<text x="911.0" y="101.0" font-size="13.5" fill="#5a3fd0" text-anchor="middle" font-weight="bold">v0 → 12</text>
+<line x1="758.0" y1="156.0" x2="758.0" y2="171.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="548.0" y="172.0" width="420.0" height="84.0" rx="9" fill="#fdeee6" stroke="#e8641f" stroke-width="1.5"/>
+<circle cx="575.0" cy="202.0" r="16" fill="#e8641f" stroke="white" stroke-width="0"/>
+<text x="575.0" y="208.0" font-size="16" fill="white" text-anchor="middle" font-weight="bold">6</text>
+<text x="602.0" y="202.0" font-size="18" fill="#1d2430" text-anchor="start" font-weight="bold">Soft groups</text>
+<text x="602.0" y="226.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">rows with no ring id: group by (branch,</text>
+<text x="602.0" y="245.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">pin); 4+ people; ring id S if ≥ 0.5</text>
+<rect x="864.0" y="183.0" width="94.0" height="26.0" rx="13" fill="white" stroke="#e8641f" stroke-width="1.2"/>
+<text x="911.0" y="201.0" font-size="13.5" fill="#e8641f" text-anchor="middle" font-weight="bold">v0</text>
+<line x1="758.0" y1="256.0" x2="758.0" y2="271.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="548.0" y="272.0" width="420.0" height="84.0" rx="9" fill="#fdeee6" stroke="#e8641f" stroke-width="1.5"/>
+<circle cx="575.0" cy="302.0" r="16" fill="#e8641f" stroke="white" stroke-width="0"/>
+<text x="575.0" y="308.0" font-size="16" fill="white" text-anchor="middle" font-weight="bold">7</text>
+<text x="602.0" y="302.0" font-size="18" fill="#1d2430" text-anchor="start" font-weight="bold">Merge fragments</text>
+<text x="602.0" y="326.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">flagged pieces, same week, same shape</text>
+<text x="602.0" y="345.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">→ one M ring id (scores unchanged)</text>
+<rect x="864.0" y="283.0" width="94.0" height="26.0" rx="13" fill="white" stroke="#e8641f" stroke-width="1.2"/>
+<text x="911.0" y="301.0" font-size="13.5" fill="#e8641f" text-anchor="middle" font-weight="bold">Task 6</text>
+<line x1="758.0" y1="356.0" x2="758.0" y2="371.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="548.0" y="372.0" width="420.0" height="84.0" rx="9" fill="#fdeee6" stroke="#e8641f" stroke-width="1.5"/>
+<circle cx="575.0" cy="402.0" r="16" fill="#e8641f" stroke="white" stroke-width="0"/>
+<text x="575.0" y="408.0" font-size="16" fill="white" text-anchor="middle" font-weight="bold">8</text>
+<text x="602.0" y="402.0" font-size="18" fill="#1d2430" text-anchor="start" font-weight="bold">Household cells</text>
+<text x="602.0" y="426.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">cells that start together with the same</text>
+<text x="602.0" y="445.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">rare amount → re-score, ring id H</text>
+<rect x="864.0" y="383.0" width="94.0" height="26.0" rx="13" fill="white" stroke="#e8641f" stroke-width="1.2"/>
+<text x="911.0" y="401.0" font-size="13.5" fill="#e8641f" text-anchor="middle" font-weight="bold">Task 8</text>
+<line x1="758.0" y1="456.0" x2="758.0" y2="471.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="548.0" y="472.0" width="420.0" height="84.0" rx="9" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.5"/>
+<circle cx="575.0" cy="502.0" r="16" fill="#0a7d1f" stroke="white" stroke-width="0"/>
+<text x="575.0" y="508.0" font-size="16" fill="white" text-anchor="middle" font-weight="bold">9</text>
+<text x="602.0" y="502.0" font-size="18" fill="#1d2430" text-anchor="start" font-weight="bold">Final score</text>
+<text x="602.0" y="526.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">score × 0.99 + tiny amount tie-breaker</text>
+<text x="602.0" y="545.0" font-size="15" fill="#5b6576" text-anchor="start" font-weight="normal">→ scores.csv</text>
+<rect x="864.0" y="483.0" width="94.0" height="26.0" rx="13" fill="white" stroke="#0a7d1f" stroke-width="1.2"/>
+<text x="911.0" y="501.0" font-size="13.5" fill="#0a7d1f" text-anchor="middle" font-weight="bold">v0</text>
+<rect x="30.0" y="72.0" width="8" height="484.0" rx="4" fill="#257de0"/>
+<text x="18.0" y="314.0" font-size="13.5" fill="#257de0" font-weight="bold" text-anchor="middle" transform="rotate(-90 18.0 314.0)">BUILD GROUPS</text>
+<rect x="982.0" y="72.0" width="8" height="84.0" rx="4" fill="#5a3fd0"/>
+<text x="1004.0" y="114.0" font-size="13.5" fill="#5a3fd0" font-weight="bold" text-anchor="middle" transform="rotate(-90 1004.0 114.0)">SCORE</text>
+<rect x="982.0" y="172.0" width="8" height="284.0" rx="4" fill="#e8641f"/>
+<text x="1004.0" y="314.0" font-size="13.5" fill="#e8641f" font-weight="bold" text-anchor="middle" transform="rotate(-90 1004.0 314.0)">REPAIR GROUPS</text>
+<rect x="982.0" y="472.0" width="8" height="84.0" rx="4" fill="#0a7d1f"/>
+<text x="1004.0" y="514.0" font-size="13.5" fill="#0a7d1f" font-weight="bold" text-anchor="middle" transform="rotate(-90 1004.0 514.0)">OUTPUT</text>
+<rect x="52.0" y="8.0" width="420.0" height="44.0" rx="8" fill="#eef1f5" stroke="#c9d1dd" stroke-width="1.5"/>
+<text x="262.0" y="36.0" font-size="16" fill="#1d2430" text-anchor="middle" font-weight="bold">applications.csv (5,000 rows, 11 columns)</text>
+<line x1="262.0" y1="52.0" x2="262.0" y2="70.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M262.0,556.0 V574.0 H510.0 V34.0 H758.0 V70.0" fill="none" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="758.0" y1="556.0" x2="758.0" y2="574.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="548.0" y="576.0" width="420.0" height="44.0" rx="8" fill="#eef1f5" stroke="#c9d1dd" stroke-width="1.5"/>
+<text x="758.0" y="604.0" font-size="16" fill="#1d2430" text-anchor="middle" font-weight="bold">scores.csv  (+ reasons.csv)</text>
+</svg>

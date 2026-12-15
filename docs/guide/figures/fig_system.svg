@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" width="1000" height="360" font-family="Inter, 'DejaVu Sans', Arial, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6576"/></marker></defs>
+<rect x="20.0" y="30.0" width="200.0" height="95.0" rx="10" fill="#efebfc" stroke="#5a3fd0" stroke-width="1.5"/><text x="120.0" y="58.0" font-size="16" fill="#1d2430" text-anchor="middle" font-weight="bold">Generator</text><text x="120.0" y="80.0" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">gen/generate.py</text>
+<text x="120.0" y="96.9" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">14 attack families</text>
+<rect x="270.0" y="10.0" width="190.0" height="60.0" rx="10" fill="white" stroke="#c9d1dd" stroke-width="1.5"/><text x="365.0" y="38.0" font-size="16" fill="#1d2430" text-anchor="middle" font-weight="bold">applications.csv</text><text x="365.0" y="60.0" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">11 columns per row</text>
+<rect x="270.0" y="90.0" width="190.0" height="60.0" rx="10" fill="white" stroke="#c9d1dd" stroke-width="1.5"/><text x="365.0" y="118.0" font-size="16" fill="#1d2430" text-anchor="middle" font-weight="bold">labels.csv</text><text x="365.0" y="140.0" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">the answers (rings)</text>
+<rect x="510.0" y="20.0" width="210.0" height="120.0" rx="10" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/><text x="615.0" y="48.0" font-size="16" fill="#1d2430" text-anchor="middle" font-weight="bold">Detector</text><text x="615.0" y="70.0" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">run.py → detector/core.py</text>
+<text x="615.0" y="86.9" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">person matching, groups,</text>
+<text x="615.0" y="103.8" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">rules, scores</text>
+<rect x="770.0" y="10.0" width="210.0" height="60.0" rx="10" fill="white" stroke="#c9d1dd" stroke-width="1.5"/><text x="875.0" y="38.0" font-size="16" fill="#1d2430" text-anchor="middle" font-weight="bold">scores.csv</text><text x="875.0" y="60.0" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">score + ring id per row</text>
+<rect x="770.0" y="90.0" width="210.0" height="60.0" rx="10" fill="white" stroke="#c9d1dd" stroke-width="1.5"/><text x="875.0" y="118.0" font-size="16" fill="#1d2430" text-anchor="middle" font-weight="bold">reasons.csv</text><text x="875.0" y="140.0" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">--explain: plain reasons</text>
+<rect x="380.0" y="215.0" width="260.0" height="100.0" rx="10" fill="#e6f4e9" stroke="#0a7d1f" stroke-width="1.5"/><text x="510.0" y="243.0" font-size="16" fill="#1d2430" text-anchor="middle" font-weight="bold">Evaluation</text><text x="510.0" y="265.0" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">evaluate.py, run_suite.py, lofo.py,</text>
+<text x="510.0" y="281.9" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">bfb_checker.py: official score,</text>
+<text x="510.0" y="298.8" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">per family, held out</text>
+<rect x="720.0" y="215.0" width="260.0" height="100.0" rx="10" fill="#fdeee6" stroke="#e8641f" stroke-width="1.5"/><text x="850.0" y="243.0" font-size="16" fill="#1d2430" text-anchor="middle" font-weight="bold">Ring view</text><text x="850.0" y="265.0" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">tools/ring_view.py</text>
+<text x="850.0" y="281.9" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">one offline HTML screen</text>
+<text x="850.0" y="298.8" font-size="13" fill="#5b6576" text-anchor="middle" font-weight="normal">per flagged ring</text>
+<line x1="220.0" y1="70.0" x2="268.0" y2="45.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="220.0" y1="90.0" x2="268.0" y2="115.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="460.0" y1="42.0" x2="508.0" y2="62.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="720.0" y1="55.0" x2="768.0" y2="42.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="720.0" y1="100.0" x2="768.0" y2="118.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="365.0" y1="150.0" x2="460.0" y2="212.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="820.0" y1="70.0" x2="560.0" y2="212.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<line x1="875.0" y1="150.0" x2="855.0" y2="212.0" stroke="#5b6576" stroke-width="1.5" marker-end="url(#arr)"/>
+<text x="20.0" y="345.0" font-size="13.5" fill="#5b6576" text-anchor="start" font-weight="normal">The organisers run only the blue box, on files they generate themselves. Everything else is how we built, tested and explained it.</text>
+</svg>
