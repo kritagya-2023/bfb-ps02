@@ -145,7 +145,7 @@ used. In full:
 
 | Team member |
 | --- |
-| Pratyush Kumar |
+| Pratyush |
 | Kritagya |
 | Kshitiz Kumar Rai |
 
