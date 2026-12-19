@@ -335,6 +335,84 @@ class OrderRules(unittest.TestCase):
             s.ring_cards()
 
 
+def strip_theme(page):
+    """The ring view page without the one style sheet the app adds."""
+    return re.sub(r'<style id="app-look">[^<]*</style>', '', page, count=1)
+
+
+def added_css(page):
+    return re.search(r'<style id="app-look">([^<]*)</style>', page).group(1)
+
+
+def css_block(page, start):
+    """The text of one CSS rule block, from `start` to its closing brace."""
+    i = page.index(start)
+    return page[i:page.index('}', i)]
+
+
+class Looks(unittest.TestCase):
+    """The night and paper looks: the page and the ring view use one set of colours, and nothing else changes."""
+
+    @classmethod
+    def setUpClass(cls):
+        s = app.Session()
+        s.load_sample()
+        s.run_detect()
+        cls.page = s.ring_view()
+
+    def test_unknown_look_leaves_the_ring_view_alone(self):
+        for t in ('', 'dark', 'NIGHT', 'night</style><script>alert(1)</script>'):
+            self.assertEqual(app.themed_ring_view(self.page, t), self.page)
+
+    def test_night_adds_one_style_sheet_and_nothing_else(self):
+        out = app.themed_ring_view(self.page, 'night')
+        self.assertEqual(strip_theme(out), self.page)
+        self.assertEqual(out.count('</head>'), 1)
+        self.assertGreater(out.index('id="app-look"'), self.page.index('</style>'))   # after the tool's own, so it wins
+        self.assertIn('color-scheme:dark', added_css(out))
+        for old, (_, new) in app.RING_VIEW_RECOLOUR.items():
+            self.assertIn('.edge[stroke="%s"]{stroke:%s}' % (old, new), out)
+            self.assertIn('rect[fill="%s"]{fill:%s}' % (old, new), out)
+
+    def test_paper_only_moves_sim_off_purple(self):
+        out = app.themed_ring_view(self.page, 'paper')
+        self.assertEqual(strip_theme(out), self.page)
+        self.assertNotIn('color-scheme:dark', out)
+        self.assertIn('.edge[stroke="#7b3fbf"]{stroke:#0e9f8a}', out)
+        self.assertEqual(re.findall(r'\.edge\[stroke="(#\w+)"\]', added_css(out)), ['#7b3fbf'])
+
+    def test_empty_ring_view_takes_the_look_too(self):
+        out = app.themed_ring_view(app.EMPTY_RING_VIEW, 'night')
+        self.assertIn('Run the detector', out)
+        self.assertIn('color-scheme:dark', out)
+
+    def test_recolours_cover_every_tool_colour(self):
+        rv = app.ring_view
+        tool = {c for _, _, c in rv.KINDS + rv.SOFT_KINDS + rv.PERSON_KINDS}
+        self.assertEqual(set(app.RING_VIEW_RECOLOUR), tool)
+        for _, _, c in rv.KINDS:
+            self.assertIn(c, self.page)
+
+    def test_ring_view_and_page_use_the_same_link_colours(self):
+        light = css_block(app.PAGE, ':root{')
+        night = css_block(app.PAGE, ':root[data-theme="night"]{')
+        for col, old in zip(('device_id', 'sim_hash', 'payout_account_hash'), [c for _, _, c in app.ring_view.KINDS]):
+            paper, dark = app.RING_VIEW_RECOLOUR[old]
+            self.assertEqual(re.search(r'--k-%s:(#\w+)' % col, light).group(1), paper or old)
+            self.assertEqual(re.search(r'--k-%s:(#\w+)' % col, night).group(1), dark)
+
+    def test_page_defines_every_colour_it_uses(self):
+        p = app.PAGE
+        used = set(re.findall(r'var\(--([\w-]+)', p)) | set(re.findall(r'cssv\("--([\w-]+)"', p))
+        light = set(re.findall(r'--([\w-]+)\s*:', css_block(p, ':root{')))
+        night = set(re.findall(r'--([\w-]+)\s*:', css_block(p, ':root[data-theme="night"]{')))
+        self.assertEqual(used - light, set())    # a typo in a colour name would show as missing here
+        self.assertEqual(night - light, set())   # the light look defines everything the night look does
+        self.assertIn('<html lang="en" data-theme="night">', p)                  # night is the default look
+        self.assertIn('if(t==="night"||t==="paper")document.documentElement.dataset.theme=t', p)
+        self.assertIn('"/ringview?theme=" + theme()', p)                          # the ring view follows the look
+
+
 class Server(unittest.TestCase):
     """The real HTTP server on a free port on 127.0.0.1."""
 
@@ -440,6 +518,22 @@ class Server(unittest.TestCase):
         code, page = self.req('GET', '/ringview')
         self.assertEqual(code, 200)
         self.assertIn('Run the detector', page)
+
+    def test_ring_view_takes_the_page_look(self):
+        code, page = self.req('GET', '/ringview?theme=night')
+        self.assertEqual(code, 200)
+        self.assertIn('Run the detector', page)
+        self.assertIn('color-scheme:dark', page)
+        self.req('POST', '/api/load-sample')
+        self.req('POST', '/api/detect')
+        code, plain = self.req('GET', '/ringview')
+        self.assertEqual(plain, self.srv.RequestHandlerClass.session.ring_view())   # the tool's page, byte for byte
+        for t in ('night', 'paper'):
+            code, page = self.req('GET', '/ringview?theme=' + t)
+            self.assertEqual((code, strip_theme(page)), (200, plain))
+            self.assertIn('id="app-look"', page)
+        code, page = self.req('GET', '/ringview?theme=%3Cscript%3E')
+        self.assertEqual(page, plain)
 
     def test_listens_on_localhost_only(self):
         self.assertEqual(self.srv.server_address[0], '127.0.0.1')

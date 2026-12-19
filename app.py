@@ -414,7 +414,8 @@ class Handler(BaseHTTPRequestHandler):
             if method == 'GET' and url.path == '/ringview':
                 with s.lock:
                     page = s.ring_view()
-                return self._send(200, page or EMPTY_RING_VIEW, 'text/html; charset=utf-8')
+                page = themed_ring_view(page or EMPTY_RING_VIEW, q.get('theme', [''])[0])
+                return self._send(200, page, 'text/html; charset=utf-8')
             if method == 'GET' and url.path == '/api/state':
                 with s.lock:
                     return self._json(200, {'data': s.info() if s.rows else None, 'detect': s.detect_summary(),
@@ -523,20 +524,90 @@ def main(argv=None):
 EMPTY_RING_VIEW = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font:15px system-ui,sans-serif;
 color:#5b6575;margin:40px}</style></head><body>Run the detector to see the rings here.</body></html>"""
 
+# The ring view comes from tools/ring_view.py unchanged. Inside the app it gets one extra style sheet so it matches
+# the page's look: the link colours of the app's own charts (checked with the dataviz palette validator; the tool's
+# purple for SIM is too close to its blue for colour-blind readers), and on the night look, dark surfaces.
+RING_VIEW_RECOLOUR = {   # tool colour -> (paper look, night look); None keeps the tool's colour
+    '#1f5fbf': (None, '#338ced'),         # phone
+    '#7b3fbf': ('#0e9f8a', '#00a888'),    # SIM
+    '#c0561a': (None, '#e76624'),         # bank account
+    '#0f7a5a': (None, '#34b37a'),         # bank branch (rings with only a branch and pin code in common)
+    '#0f5f6b': (None, '#12a8bc'),         # same person
+}
+RING_VIEW_NIGHT_CSS = """:root{color-scheme:dark}body{color:#e6eaf7;background:#0c1536}
+nav{background:#0f1a3f;border-right-color:rgba(255,255,255,.08)}nav h1{color:#eef1fb}nav p,.legend{color:#9ba6c8}
+nav a{border-top-color:rgba(255,255,255,.06);color:#d5dbef}nav a:hover{background:rgba(255,255,255,.05)}
+nav a b{color:#ff8a8f}.ring{background:#131d42;border-color:rgba(255,255,255,.09)}.rid{color:#9ba6c8}h2{color:#eef1fb}
+.risk{color:#ff8a8f;background:conic-gradient(#ff5c63 calc(var(--r)*1%),rgba(255,255,255,.1) 0)}
+.risk::before{background:#131d42}.risk span,.chip span,.why h3,.more,.empty{color:#9ba6c8}
+.chip{background:rgba(255,255,255,.05)}.pic{border-top-color:rgba(255,255,255,.08)}
+svg text{fill:#dfe4f5}.colhead,.when,.meta{fill:#9ba6c8}.pid{fill:#7d89ad}.band{fill:rgba(255,255,255,.035)}
+.dot{fill:#dfe4f5}.edge{opacity:.9}.node{fill:#0b0b0b}
+.act{background:rgba(251,179,21,.1);border-color:rgba(251,179,21,.35);color:#f6dfaa}
+.truth{color:#9ba6c8;border-top-color:rgba(255,255,255,.12)}
+"""
+
+
+def themed_ring_view(page, theme):
+    """The ring view page with the app's look added for theme 'paper' or 'night'; any other theme leaves it as is."""
+    if theme not in ('paper', 'night'):
+        return page
+    night = theme == 'night'
+    css = [RING_VIEW_NIGHT_CSS] if night else []
+    for old, pair in RING_VIEW_RECOLOUR.items():
+        new = pair[1] if night else pair[0]
+        if new:   # lines, labels and the legend; dark text on the brighter fill
+            css.append('.edge[stroke="%s"]{stroke:%s}rect[fill="%s"]{fill:%s}rect[fill="%s"]+.node{fill:#0b0b0b}'
+                       '.legend i[style*="%s"]{background:%s!important}' % (old, new, old, new, old, old, new))
+    return page.replace('</head>', '<style id="app-look">\n%s\n</style></head>' % '\n'.join(css), 1)
+
 PAGE = r"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en" data-theme="night"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>try{var t=localStorage.getItem("ps02-theme");if(t==="night"||t==="paper")document.documentElement.dataset.theme=t}catch(e){}</script>
 <title>One Person, Many Phones · PS-02</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230b1530'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23ff8a8f' stroke-width='1.5' stroke-dasharray='2 2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23e5484d'/%3E%3C/svg%3E">
 <style>
 :root{color-scheme:light;
---navy:#0b1530;--navy2:#16245a;--ink:#14203b;--ink2:#3a4352;--muted:#5b6575;--faint:#8a93a3;
---line:#e4e7ee;--line2:#eef0f4;--bg:#f5f7fb;--card:#fff;
---brand:#4f5bd5;--brand-ink:#3b46b8;--brand-soft:#eef0fd;
---red:#e5484d;--red-ink:#b3261e;--red-soft:#fdecec;
---good:#0aac23;--good-ink:#006c10;--good-soft:#e7f6ea;
---shadow:0 1px 2px rgba(16,24,40,.05),0 10px 28px -16px rgba(16,24,40,.18);
---font:Inter,"Inter var",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;
---mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace}
+--navy:#0b1530;--navy2:#16245a;--font:Inter,"Inter var",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;
+--mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+/* "paper": light, on a banknote-style background */
+--bg:#f3f5f9;--card:#fff;--card-solid:#fff;--surface2:#f8f9fc;--surface2-solid:#f8f9fc;--surface3:#f2f4f8;--input:#fff;
+--ink:#14203b;--ink2:#3a4352;--muted:#5b6575;--faint:#8a93a3;--line:#e4e7ee;--line2:#eef0f4;
+--brand:#4f5bd5;--brand-hover:#3b46b8;--brand-ink:#3b46b8;--brand-soft:#eef0fd;--brand-soft2:#e2e5fb;--brand-line:#c9cff5;
+--red:#e5484d;--red-ink:#b3261e;--red-soft:#fdecec;--err-ink:#7d1712;--err-line:#f5c2c0;
+--good:#0aac23;--good-ink:#006c10;--good-soft:#e7f6ea;--ok-line:#bfe6c6;--info-line:#d9ddfa;
+--feature-bg:linear-gradient(160deg,#fff 55%,#f2f3ff);--drop-bg:#fafbfe;--drop-line:#c8cee0;
+--hero-bg:linear-gradient(135deg,#16245a,#0b1530);--row-hover:#fafbff;
+--sq-on:#e5484d;--sq-off:#dde2ea;--sq-hl:#14203b;--track:#e4e7fb;--gauge-track:#edf0f5;--seg-miss:#eceef2;
+/* chart colours checked with the dataviz palette validator on this surface */
+--k-device_id:#1f5fbf;--k-sim_hash:#0e9f8a;--k-payout_account_hash:#c0561a;
+--s1:#4f5bd5;--s2:#0e9f8a;--s3:#f47230;--s1-ink:#fff;--s2-ink:#0b0b0b;--s3-ink:#0b0b0b;
+--node-bg:#fff;--node-stroke:#d9dee8;--graph-bg:#fcfcfe;--graph-dot:rgba(20,32,59,.06);
+--tip:#0b1530;--tip-ink:#fff;--tip-muted:rgba(255,255,255,.72);
+--g1:rgba(79,91,213,.13);--g2:rgba(14,159,138,.13);--g3:rgba(229,72,77,.11);--gmark:rgba(79,91,213,.07);
+--glow:radial-gradient(56vw 46vw at 100% 48%,rgba(229,72,77,.06),transparent 64%),radial-gradient(50vw 42vw at 0% 100%,rgba(79,91,213,.08),transparent 62%);
+--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 28px -16px rgba(16,24,40,.18)}
+/* "night": like the deck's cover */
+:root[data-theme="night"]{color-scheme:dark;
+--bg:#0a1230;--card:rgba(19,29,66,.80);--card-solid:#131d42;--surface2:rgba(255,255,255,.04);--surface2-solid:#18234c;
+--surface3:rgba(255,255,255,.07);--input:rgba(255,255,255,.05);
+--ink:#eef1fb;--ink2:#cdd3ea;--muted:#9ba6c8;--faint:#76829f;--line:rgba(255,255,255,.10);--line2:rgba(255,255,255,.065);
+--brand:#5c68f0;--brand-hover:#6e7aff;--brand-ink:#b4bbff;--brand-soft:rgba(110,122,255,.16);--brand-soft2:rgba(110,122,255,.26);
+--brand-line:rgba(143,152,255,.45);
+--red:#ff5c63;--red-ink:#ff9ea2;--red-soft:rgba(255,92,99,.13);--err-ink:#ffc2c4;--err-line:rgba(255,92,99,.35);
+--good-ink:#62dd7c;--good-soft:rgba(10,172,35,.15);--ok-line:rgba(98,221,124,.3);--info-line:rgba(143,152,255,.3);
+--feature-bg:linear-gradient(160deg,rgba(19,29,66,.85) 50%,rgba(70,40,90,.55));--drop-bg:rgba(255,255,255,.03);
+--drop-line:rgba(255,255,255,.22);
+--hero-bg:linear-gradient(135deg,rgba(229,72,77,.42),rgba(79,91,213,.38));--row-hover:rgba(255,255,255,.03);
+--sq-on:#ff5c63;--sq-off:#222d57;--sq-hl:#ffffff;--track:rgba(255,255,255,.09);--gauge-track:rgba(255,255,255,.10);
+--seg-miss:rgba(255,255,255,.08);
+--k-device_id:#338ced;--k-sim_hash:#00a888;--k-payout_account_hash:#e76624;
+--s1:#7c86ff;--s2:#00a888;--s3:#e76624;--s1-ink:#0b0b0b;--s2-ink:#0b0b0b;--s3-ink:#0b0b0b;
+--node-bg:#16214b;--node-stroke:rgba(255,255,255,.16);--graph-bg:rgba(8,14,38,.55);--graph-dot:rgba(255,255,255,.05);
+--tip:#eef1fb;--tip-ink:#0b1530;--tip-muted:#4a5573;
+--g1:rgba(255,138,143,.14);--g2:rgba(45,212,191,.12);--g3:rgba(143,152,255,.16);--gmark:rgba(255,255,255,.05);
+--glow:radial-gradient(56vw 46vw at 100% 48%,rgba(229,72,77,.13),transparent 64%),radial-gradient(50vw 42vw at 0% 100%,rgba(79,91,213,.24),transparent 62%),radial-gradient(42vw 26vw at 45% 0%,rgba(45,212,191,.05),transparent 70%);
+--shadow:inset 0 1px 0 rgba(255,255,255,.05),0 18px 40px -24px rgba(0,0,0,.85)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{scroll-behavior:smooth}
@@ -594,6 +665,8 @@ main{padding-top:30px;padding-bottom:36px}
 .head p{margin:6px 0 0;color:var(--muted);max-width:740px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:24px;
 margin-bottom:18px}
+:root[data-theme="night"] .card,:root[data-theme="night"] .rc,:root[data-theme="night"] .kpi{-webkit-backdrop-filter:blur(8px);
+backdrop-filter:blur(8px)}
 .card.flush{padding:0;overflow:hidden}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
 .grid2 .card{margin-bottom:0}
@@ -610,11 +683,11 @@ h4{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
 font-weight:650;cursor:pointer;background:var(--brand);color:#fff;text-decoration:none;white-space:nowrap;
 box-shadow:0 1px 2px rgba(16,24,40,.12),inset 0 1px 0 rgba(255,255,255,.18);
 transition:transform .15s,box-shadow .15s,background .15s}
-.btn:hover:not(:disabled):not(.disabled){background:var(--brand-ink);transform:translateY(-1px);
+.btn:hover:not(:disabled):not(.disabled){background:var(--brand-hover);transform:translateY(-1px);
 box-shadow:0 8px 20px -8px rgba(79,91,213,.7)}
 .btn.lg{padding:15px 26px;font-size:16.5px;border-radius:14px}
 .btn.ghost{background:var(--brand-soft);color:var(--brand-ink);box-shadow:none}
-.btn.ghost:hover:not(:disabled):not(.disabled){background:#e2e5fb;box-shadow:none}
+.btn.ghost:hover:not(:disabled):not(.disabled){background:var(--brand-soft2);box-shadow:none}
 .btn.sm{padding:8px 13px;font-size:13.5px;border-radius:10px}
 .btn:disabled,.btn.disabled{opacity:.5;cursor:default}
 .btn input[type=file]{display:none}
@@ -623,9 +696,9 @@ animation:spin .7s linear infinite;flex:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 .msg{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:12px 16px;margin:0 0 18px;font-size:14px}
 .msg .ico{margin-top:1px}
-.msg.err{background:var(--red-soft);color:#7d1712;border:1px solid #f5c2c0}
-.msg.ok{background:var(--good-soft);color:var(--good-ink);border:1px solid #bfe6c6}
-.msg.info{background:var(--brand-soft);color:var(--brand-ink);border:1px solid #d9ddfa}
+.msg.err{background:var(--red-soft);color:var(--err-ink);border:1px solid var(--err-line)}
+.msg.ok{background:var(--good-soft);color:var(--good-ink);border:1px solid var(--ok-line)}
+.msg.info{background:var(--brand-soft);color:var(--brand-ink);border:1px solid var(--info-line)}
 .badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;border-radius:999px;
 padding:5px 11px;white-space:nowrap}
 .badge.good{background:var(--good-soft);color:var(--good-ink)}
@@ -634,7 +707,7 @@ padding:5px 11px;white-space:nowrap}
 padding:4px 10px;white-space:nowrap}
 
 /* load */
-.feature{position:relative;overflow:hidden;background:linear-gradient(160deg,#fff 55%,#f2f3ff)}
+.feature{position:relative;overflow:hidden;background:var(--feature-bg)}
 .feature::after{content:"";position:absolute;right:-70px;top:-70px;width:230px;height:230px;border-radius:50%;
 border:1.5px dashed rgba(229,72,77,.38);box-shadow:0 0 0 30px rgba(229,72,77,.035),0 0 0 62px rgba(79,91,213,.035);
 pointer-events:none}
@@ -644,12 +717,12 @@ color:var(--brand);margin-bottom:14px;flex:none}
 .feature h3{font-size:20px}
 .feature p{color:var(--muted);margin:8px 0 14px;max-width:440px}
 .facts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
-.fact{font-size:13px;font-weight:600;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.fact{font-size:13px;font-weight:600;background:var(--card-solid);border:1px solid var(--line);border-radius:999px;padding:5px 12px}
 .fact b{color:var(--brand-ink)}
 .upcard{display:flex;flex-direction:column}
 .upcard .drop{flex:1}
 .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;
-border:2px dashed #c8cee0;border-radius:16px;padding:26px 20px;cursor:pointer;background:#fafbfe;
+border:2px dashed var(--drop-line);border-radius:16px;padding:26px 20px;cursor:pointer;background:var(--drop-bg);
 transition:all .15s;min-height:178px}
 .drop:hover,.drop.over{border-color:var(--brand);background:var(--brand-soft)}
 .drop .ibadge{margin-bottom:8px}
@@ -668,14 +741,14 @@ border-radius:14px}
 
 /* figures */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:18px}
-.kpi{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;position:relative;
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;position:relative;
 box-shadow:var(--shadow)}
-.card .kpi{background:#f8f9fc;border-color:var(--line2);box-shadow:none}
+.card .kpi{background:var(--surface2);border-color:var(--line2);box-shadow:none}
 .kpi .v{font-size:28px;font-weight:750;letter-spacing:-.02em;line-height:1.15}
 .kpi .l{font-size:13px;color:var(--muted);margin-top:3px}
 .kpi .kic{position:absolute;right:16px;top:16px;color:var(--faint)}
 .kpi .kic.red{color:var(--red)}
-.kpi.hero{background:linear-gradient(135deg,var(--navy2),var(--navy));border:0;color:#fff;overflow:hidden}
+.kpi.hero{background:var(--hero-bg);border:0;color:#fff;overflow:hidden}
 .kpi.hero .v{font-size:56px;line-height:1;letter-spacing:-.03em}
 .kpi.hero .l{color:rgba(255,255,255,.74);font-size:14px;margin-top:8px}
 .kpi.hero::after{content:"";position:absolute;right:-34px;bottom:-46px;width:150px;height:150px;border-radius:50%;
@@ -687,11 +760,11 @@ border:1.5px dashed rgba(255,138,143,.6);box-shadow:0 0 0 20px rgba(229,72,77,.0
 .tablewrap{overflow:auto;border:1px solid var(--line2);border-radius:12px}
 .tablewrap.short{max-height:320px}
 table{border-collapse:collapse;width:100%;font-size:13px}
-th{position:sticky;top:0;background:#f8f9fc;color:var(--muted);font-weight:650;font-size:11.5px;text-transform:uppercase;
+th{position:sticky;top:0;background:var(--surface2-solid);color:var(--muted);font-weight:650;font-size:11.5px;text-transform:uppercase;
 letter-spacing:.05em;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:9px 12px;border-bottom:1px solid var(--line2);white-space:nowrap}
 tbody tr:last-child td{border-bottom:0}
-tbody tr:hover td{background:#fafbff}
+tbody tr:hover td{background:var(--row-hover)}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 td.mono{font-family:var(--mono);font-size:12.5px;color:var(--ink2)}
 #load-table th{text-transform:none;letter-spacing:0;font-size:12px}
@@ -704,7 +777,7 @@ details[open] summary{margin-bottom:10px}
 /* detect */
 .empty{display:flex;align-items:center;gap:22px;padding:30px 28px}
 .empty .big{width:76px;height:76px;border-radius:50%;display:grid;place-content:center;background:var(--brand-soft);
-color:var(--brand);flex:none;border:1.5px dashed #b9c0f3}
+color:var(--brand-ink);flex:none;border:1.5px dashed var(--brand-line)}
 .empty b{font-size:17px;display:block;margin-bottom:2px}
 .legend{display:flex;gap:18px;font-size:13px;color:var(--ink2);flex-wrap:wrap}
 .legend span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
@@ -716,15 +789,15 @@ color:var(--brand);flex:none;border:1.5px dashed #b9c0f3}
 .axis .mid{display:inline-flex;align-items:center;gap:6px;color:var(--faint)}
 .rings{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .rings .msg{grid-column:1/-1}
-.rc{appearance:none;text-align:left;cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:16px;
+.rc{appearance:none;text-align:left;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:16px;
 padding:16px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow);
 transition:transform .15s,box-shadow .15s,border-color .15s}
-.rc:hover{transform:translateY(-3px);border-color:#cdd2f6;box-shadow:0 16px 32px -18px rgba(20,32,59,.45)}
+.rc:hover{transform:translateY(-3px);border-color:var(--brand-line);box-shadow:0 16px 32px -18px rgba(20,32,59,.45)}
 .rc-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .rid{font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:.04em}
 .rc-h{font-weight:650;font-size:15px;line-height:1.42;color:var(--ink)}
 .rc-links{display:flex;gap:6px;flex-wrap:wrap}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink2);background:#f3f5f9;
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink2);background:var(--surface3);
 border-radius:999px;padding:4px 10px 4px 8px;white-space:nowrap}
 .rc-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);
 border-top:1px solid var(--line2);padding-top:10px;margin-top:auto}
@@ -732,7 +805,7 @@ border-top:1px solid var(--line2);padding-top:10px;margin-top:auto}
 
 /* explore */
 .search{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:14px;padding:6px 6px 6px 16px;
-background:#fff;transition:border-color .15s,box-shadow .15s}
+background:var(--input);transition:border-color .15s,box-shadow .15s}
 .search:focus-within{border-color:var(--brand);box-shadow:0 0 0 4px rgba(79,91,213,.12)}
 .search>.ico{color:var(--faint)}
 .search input{flex:1;border:0;outline:0;font-size:16.5px;padding:9px 0;background:transparent;min-width:0}
@@ -745,10 +818,10 @@ background:var(--brand-soft);color:var(--brand-ink)}
 .lk.okay .avatar{background:var(--good-soft);color:var(--good-ink)}
 .lk-name{font-size:24px;font-weight:750;letter-spacing:-.02em;line-height:1.2}
 .lk-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--muted);margin-top:6px;align-items:center}
-.pill{font-family:var(--mono);font-size:12.5px;background:#f1f3f8;border-radius:7px;padding:2px 8px;color:var(--ink2)}
+.pill{font-family:var(--mono);font-size:12.5px;background:var(--surface3);border-radius:7px;padding:2px 8px;color:var(--ink2)}
 .lk-right{margin-left:auto;display:flex;align-items:center;gap:16px}
 .gauge{width:78px;height:78px;border-radius:50%;display:grid;place-content:center;position:relative;flex:none}
-.gauge::before{content:"";position:absolute;inset:8px;border-radius:50%;background:#fff}
+.gauge::before{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--card-solid)}
 .gauge b{position:relative;font-size:20px;text-align:center;line-height:1}
 .gauge small{position:relative;display:block;font-size:10px;color:var(--muted);font-weight:700;text-align:center;
 margin-top:3px;text-transform:uppercase;letter-spacing:.08em}
@@ -757,33 +830,36 @@ margin-top:3px;text-transform:uppercase;letter-spacing:.08em}
 .verdict span{display:block;font-size:13px}
 .verdict.bad{background:var(--red-soft);color:var(--red-ink)}
 .verdict.ok{background:var(--good-soft);color:var(--good-ink)}
-.truth{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);border:1px dashed #cdd3df;
+.truth{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);border:1px dashed var(--line);
 border-radius:8px;padding:3px 9px;margin-top:14px}
 .lk-sec{margin-top:24px}
 .lk-sec h4{margin-top:0}
 .reasons{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.reasons li{display:flex;gap:10px;align-items:flex-start;background:#f8f9fc;border-radius:12px;padding:10px 14px}
+.reasons li{display:flex;gap:10px;align-items:flex-start;background:var(--surface2);border-radius:12px;padding:10px 14px}
 .reasons li .ico{margin-top:2px}
 .lk.bad .reasons .ico{color:var(--red)}
 .lk.okay .reasons .ico{color:var(--faint)}
 .graphbox{border:1px solid var(--line2);border-radius:14px;padding:16px;background:
-radial-gradient(rgba(20,32,59,.06) 1px,transparent 1.2px) 0 0/18px 18px,#fcfcfe}
+radial-gradient(var(--graph-dot) 1px,transparent 1.2px) 0 0/18px 18px,var(--graph-bg)}
 .graph{display:block;width:100%;max-width:1000px;height:auto;margin:0 auto}
 .graph text{font-family:var(--font)}
 .graph .mono{font-family:var(--mono)}
 .graph .node{cursor:pointer}
 .graph .node:hover .box{stroke:var(--brand);stroke-width:2}
+.graph .box{fill:var(--node-bg);stroke:var(--node-stroke);stroke-width:1.2}
+.graph .self .box{stroke:var(--brand);stroke-width:2}
+.graph .t1{fill:var(--ink)}.graph .t2{fill:var(--muted)}
 .fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 18px;font-size:13px;
 margin-top:6px}
 .fields span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
 .fields b{font-family:var(--mono);font-weight:500;font-size:12.5px;word-break:break-all}
-iframe{display:block;width:100%;height:80vh;border:0;background:#f4f5f7}
+iframe{display:block;width:100%;height:80vh;border:0;background:var(--bg)}
 
 /* evaluate */
 .score-top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:20px;flex-wrap:wrap}
 .hero-n{font-size:76px;font-weight:800;letter-spacing:-.045em;line-height:1}
 .hero-n .of{font-size:26px;font-weight:650;color:var(--faint);letter-spacing:-.01em;margin-left:8px}
-.formula{font-size:13.5px;color:var(--ink2);background:#f6f7fb;border:1px solid var(--line2);border-radius:12px;
+.formula{font-size:13.5px;color:var(--ink2);background:var(--surface2);border:1px solid var(--line2);border-radius:12px;
 padding:10px 14px}
 .formula i{font-style:normal;color:var(--faint);margin:0 5px}
 .seg{display:flex;gap:2px;height:28px}
@@ -803,15 +879,24 @@ cursor:default;transition:filter .15s}
 padding-top:0;border-bottom:1px solid var(--line)}
 .fname b{display:block;font-weight:650}
 .fname span{font-size:11.5px;color:var(--faint);font-family:var(--mono)}
-.meter{flex:1;height:8px;border-radius:999px;background:#e4e7fb;overflow:hidden}
+.meter{flex:1;height:8px;border-radius:999px;background:var(--track);overflow:hidden}
 .meter i{display:block;height:100%;border-radius:999px;background:var(--brand);width:0;
 transition:width .9s cubic-bezier(.2,.7,.2,1)}
 .mv{width:46px;text-align:right;font-variant-numeric:tabular-nums;font-weight:650;font-size:13.5px}
 
+/* the banknote-style background: guilloché, the fine line pattern printed on notes and cheques */
+#bgfx{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:var(--glow)}
+#bgfx svg,.hfx svg{display:block}
+.gl{fill:none;stroke-width:.8}.g1{stroke:var(--g1)}.g2{stroke:var(--g2)}.g3{stroke:var(--g3)}
+.gmark{fill:var(--gmark);font-weight:800;font-family:var(--font)}
+.hfx{position:absolute;right:-170px;top:-300px;width:780px;height:780px;pointer-events:none}
+.hfx .gl{stroke:rgba(255,255,255,.075)}.hfx .g3{stroke:rgba(255,138,143,.16)}
+.top>.wrap{z-index:1}
+.tbtn{cursor:pointer}.tbtn:hover{background:rgba(255,255,255,.16)}
 /* misc */
-#tip{position:fixed;z-index:50;pointer-events:none;background:var(--navy);color:#fff;border-radius:10px;padding:8px 11px;
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--tip);color:var(--tip-ink);border-radius:10px;padding:8px 11px;
 font-size:12.5px;line-height:1.45;box-shadow:0 10px 30px -10px rgba(0,0,0,.5);max-width:300px}
-#tip span{color:rgba(255,255,255,.72)}
+#tip span{color:var(--tip-muted)}
 footer{color:var(--faint);font-size:12.5px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
 padding-top:16px;padding-bottom:30px;border-top:1px solid var(--line)}
 @media (max-width:1020px){.grid2,.k3,.k4,.rings{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,1fr)}
@@ -819,7 +904,9 @@ padding-top:16px;padding-bottom:30px;border-top:1px solid var(--line)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style></head>
 <body>
+<div id="bgfx" aria-hidden="true"></div>
 <header class="top">
+<div class="hfx" id="hfx" aria-hidden="true"></div>
 <div class="wrap bar">
 <div class="brand">
 <svg class="logo" viewBox="0 0 44 44" aria-hidden="true">
@@ -838,6 +925,7 @@ padding-top:16px;padding-bottom:30px;border-top:1px solid var(--line)}
 <div class="tchips">
 <span class="tchip"><span class="dot"></span>Offline · runs on this computer</span>
 <span class="tchip">Team kpn_balance · PS-02</span>
+<button class="tchip tbtn" id="theme-btn" type="button"></button>
 </div>
 </div>
 <nav class="wrap steps" id="tabs" role="tablist">
@@ -913,8 +1001,8 @@ one ring.</p></div>
 </div>
 <div class="card">
 <div class="chead"><div><h3>Where the rings are</h3><p class="muted" id="waffle-cap"></p></div>
-<div class="legend"><span><i class="sw" style="background:#e5484d"></i>In a ring <b id="lg-in"></b></span>
-<span><i class="sw" style="background:#dde2ea"></i>Not in a ring <b id="lg-out"></b></span></div></div>
+<div class="legend"><span><i class="sw" style="background:var(--sq-on)"></i>In a ring <b id="lg-in"></b></span>
+<span><i class="sw" style="background:var(--sq-off)"></i>Not in a ring <b id="lg-out"></b></span></div></div>
 <div class="wf"><canvas id="waffle" aria-label="Every application as a square; red squares are in a flagged ring"></canvas></div>
 <div class="axis"><span id="ax-first"></span><span class="mid">arrival order<span data-icon="arrow" data-size="14"></span></span>
 <span id="ax-last"></span></div>
@@ -941,7 +1029,7 @@ data-size="16"></span></button></div>
 <div class="card flush">
 <div class="chead pad"><div><h3>All flagged rings</h3><p class="muted">Highest risk first. Each ring shows why it was
 flagged, who is in it and what they share. This is the same view as <code>tools/ring_view.py</code>.</p></div>
-<a class="btn ghost sm" href="/ringview" target="_blank" rel="noopener">Open full screen<span data-icon="ext" data-size="15"></span></a></div>
+<a class="btn ghost sm" id="rv-full" href="/ringview" target="_blank" rel="noopener">Open full screen<span data-icon="ext" data-size="15"></span></a></div>
 <iframe id="rings" title="Ring view" src="about:blank"></iframe>
 </div>
 </section>
@@ -979,13 +1067,14 @@ const $ = id => document.getElementById(id);
 const SVGNS = "http://www.w3.org/2000/svg";
 const RM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const RED = "#e5484d", GRAY = "#dde2ea", GOOD = "#0aac23", CRIT = "#dc3c3d";
-// colours checked with the dataviz palette validator (all pairs, light surface)
+const GOOD = "#0aac23", CRIT = "#dc3c3d";      // status colours: the same in both themes
+// theme colours live in CSS variables (checked with the dataviz palette validator for each theme's surface)
 const KIND = {
-  device_id: {one: "phone", many: "phones", icon: "phone", col: "#1f5fbf"},
-  sim_hash: {one: "SIM", many: "SIMs", icon: "sim", col: "#0e9f8a"},
-  payout_account_hash: {one: "bank account", many: "bank accounts", icon: "bank", col: "#c0561a"},
+  device_id: {one: "phone", many: "phones", icon: "phone", col: "var(--k-device_id)"},
+  sim_hash: {one: "SIM", many: "SIMs", icon: "sim", col: "var(--k-sim_hash)"},
+  payout_account_hash: {one: "bank account", many: "bank accounts", icon: "bank", col: "var(--k-payout_account_hash)"},
 };
+const cssv = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const ICONS = {
   phone: [["rect", {x: 7, y: 2.5, width: 10, height: 19, rx: 2.2}], ["path", {d: "M11 18.5h2"}]],
   sim: [["path", {d: "M7 2.5h7l5 5v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z"}],
@@ -1012,6 +1101,9 @@ const ICONS = {
   target: [["circle", {cx: 12, cy: 12, r: 9}], ["circle", {cx: 12, cy: 12, r: 5}],
            ["circle", {cx: 12, cy: 12, r: 1.3, fill: "currentColor"}]],
   dot: [["circle", {cx: 12, cy: 12, r: 3.5, fill: "currentColor"}]],
+  sun: [["circle", {cx: 12, cy: 12, r: 4}],
+        ["path", {d: "M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"}]],
+  moon: [["path", {d: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"}]],
 };
 
 // ---- small helpers: every value from a file goes on the page as text, never as HTML
@@ -1059,12 +1151,6 @@ function initials(name) {
 function human(f) {
   return f.split("_").map((w, i) => ["kyc", "sim", "id"].includes(w) ? w.toUpperCase()
     : i ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-}
-function ink(hex) {          // white or near-black text on a coloured fill, whichever reads better
-  const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
-    .map(v => v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4));
-  const L = .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
-  return 1.05 / (L + .05) >= (L + .05) / .0536 ? "#ffffff" : "#0b0b0b";
 }
 function countUp(node, to, f) {
   if (RM) { node.textContent = f(to); return; }
@@ -1190,7 +1276,7 @@ async function uploadFile(f, kind) {
       state.eval = null;
       showData(j.data, "Answer key loaded: " + fmt(j.data.labels) + " ring members in " + fmt(j.data.label_rings) +
         " rings.", true);
-      if (state.detect) $("rings").src = "/ringview?t=" + Date.now();
+      if (state.detect) $("rings").src = ringSrc();
     } else showData(j.data, "Loaded " + f.name + ".");
   } catch (err) { msg($("load-msg"), "err", err.message); }
 }
@@ -1235,7 +1321,7 @@ function showDetect(d, animate) {
     link(sq.ids[i], () => lookupFrom(sq.ids[i])), sq.rings[i], pct(sq.scores[i], 0)]), ["", "mono", "num"]);
   requestAnimationFrame(() => drawWaffle(sq, animate));
   loadRingCards();
-  $("rings").src = "/ringview?t=" + Date.now();
+  $("rings").src = ringSrc();
 }
 
 // the picture of every application: drawn on a canvas, one square each
@@ -1248,9 +1334,9 @@ function paintCell(i, hl) {
   const {ctx, cols, step, cell, sq} = WF;
   const x = (i % cols) * step + 1, y = Math.floor(i / cols) * step + 1;
   ctx.clearRect(x - 1, y - 1, cell + 2, cell + 2);
-  ctx.fillStyle = sq.n_ring[i] ? RED : GRAY;
+  ctx.fillStyle = sq.n_ring[i] ? WF.on : WF.off;
   roundRect(ctx, x, y, cell, cell, 1.6); ctx.fill();
-  if (hl) { ctx.strokeStyle = "#14203b"; ctx.lineWidth = 1.6; roundRect(ctx, x - .3, y - .3, cell + .6, cell + .6, 2); ctx.stroke(); }
+  if (hl) { ctx.strokeStyle = WF.hl; ctx.lineWidth = 1.6; roundRect(ctx, x - .3, y - .3, cell + .6, cell + .6, 2); ctx.stroke(); }
 }
 function drawWaffle(sq, animate) {
   const cv = $("waffle"), width = cv.parentElement.clientWidth;
@@ -1262,7 +1348,7 @@ function drawWaffle(sq, animate) {
   cv.style.width = width + "px"; cv.style.height = H + "px";
   const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const run = (WF && WF.run || 0) + 1;
-  WF = {sq, cols, step, cell, n, ctx, hover: -1, run};
+  WF = {sq, cols, step, cell, n, ctx, hover: -1, run, on: cssv("--sq-on"), off: cssv("--sq-off"), hl: cssv("--sq-hl")};
   if (!animate || RM) { for (let i = 0; i < n; i++) paintCell(i, false); return; }
   const t0 = performance.now(), dur = 1100;
   let done = 0;
@@ -1298,7 +1384,10 @@ $("waffle").addEventListener("click", e => { const i = cellAt(e); if (i >= 0) lo
 let resizeT;
 window.addEventListener("resize", () => {
   clearTimeout(resizeT);
-  resizeT = setTimeout(() => { if (state.detect && $("s-detect").classList.contains("on")) drawWaffle(state.detect.squares, false); }, 150);
+  resizeT = setTimeout(() => {
+    drawBackdrop();
+    if (state.detect && $("s-detect").classList.contains("on")) drawWaffle(state.detect.squares, false);
+  }, 150);
 });
 
 // ring cards
@@ -1333,28 +1422,27 @@ $("see-all").addEventListener("click", () => { show("explore"); $("rings").scrol
 function openRing(id) {
   show("explore", true);
   const f = $("rings");
-  try { f.contentWindow.location.hash = id; } catch (e) { f.src = "/ringview#" + encodeURIComponent(id); }
+  try { f.contentWindow.location.hash = id; } catch (e) { f.src = ringSrc(id); }
   f.scrollIntoView({behavior: RM ? "auto" : "smooth"});
 }
 function lookupFrom(id) { show("explore"); doLookup(id); }
 function gauge(score, bad) {
   const p = Math.round(100 * score);
-  return el("div", {cls: "gauge", style: "background:conic-gradient(" + (bad ? CRIT : GOOD) + " " + p + "%,#edf0f5 0)"},
+  return el("div", {cls: "gauge", style: "background:conic-gradient(" + (bad ? CRIT : GOOD) + " " + p + "%,var(--gauge-track) 0)"},
     el("b", {text: p + "%"}), el("small", {text: "risk"}));
 }
 function curve(x1, y1, x2, y2, col) {
   const dx = (x2 - x1) / 2;
   return sv("path", {d: "M" + x1 + " " + y1 + " C" + (x1 + dx) + " " + y1 + " " + (x2 - dx) + " " + y2 + " " + x2 + " " + y2,
-    stroke: col, "stroke-opacity": .55});
+    style: "stroke:" + col, "stroke-opacity": .6});
 }
 function appNode(x, y, w, a, self) {
   const h = 48, bad = !!a.ring;
   const g = sv("g", {class: self ? "self" : "node", transform: "translate(" + x + "," + (y - h / 2) + ")"});
-  g.append(sv("rect", {class: "box", width: w, height: h, rx: 12, fill: "#fff", stroke: self ? "#4f5bd5" : "#d9dee8",
-    "stroke-width": self ? 2 : 1.2}));
-  g.append(sv("circle", {cx: 21, cy: h / 2, r: 6, fill: bad ? CRIT : GOOD, stroke: "#fff", "stroke-width": 2}));
-  g.append(sv("text", {x: 37, y: 20, "font-size": 13.5, "font-weight": 650, fill: "#14203b"}, trunc(a.name || "(no name)", 26)));
-  const sub = sv("text", {x: 37, y: 37, "font-size": 11.5, fill: "#5b6575"});
+  g.append(sv("rect", {class: "box", width: w, height: h, rx: 12}));
+  g.append(sv("circle", {cx: 21, cy: h / 2, r: 6, fill: bad ? CRIT : GOOD}));
+  g.append(sv("text", {x: 37, y: 20, "font-size": 13.5, "font-weight": 650, class: "t1"}, trunc(a.name || "(no name)", 26)));
+  const sub = sv("text", {x: 37, y: 37, "font-size": 11.5, class: "t2"});
   sub.append(sv("tspan", {class: "mono"}, a.application_id),
     " · " + (a.score == null ? "" : Math.round(100 * a.score) + "% · ") + (bad ? "in ring " + a.ring : "not flagged"));
   g.append(sub);
@@ -1364,12 +1452,12 @@ function appNode(x, y, w, a, self) {
 function idNode(x, y, w, gr) {
   const k = KIND[gr.kind], h = 42;
   const g = sv("g", {transform: "translate(" + x + "," + (y - h / 2) + ")"});
-  g.append(sv("rect", {width: w, height: h, rx: 21, fill: k.col, "fill-opacity": .09, stroke: k.col, "stroke-opacity": .65,
-    "stroke-width": 1.3}));
+  g.append(sv("rect", {width: w, height: h, rx: 21, style: "fill:" + k.col + ";stroke:" + k.col, "fill-opacity": .12,
+    "stroke-opacity": .7, "stroke-width": 1.3}));
   g.append(icon(k.icon, 18, {x: 13, y: 12, style: "color:" + k.col}));
-  g.append(sv("text", {x: 40, y: 18, "font-size": 12.5, "font-weight": 700, fill: "#14203b"},
+  g.append(sv("text", {x: 40, y: 18, "font-size": 12.5, "font-weight": 700, class: "t1"},
     k.one.charAt(0).toUpperCase() + k.one.slice(1) + " · used by " + (gr.apps.size + 1)));
-  g.append(sv("text", {x: 40, y: 33, "font-size": 11, fill: "#5b6575", class: "mono"}, short(gr.value)));
+  g.append(sv("text", {x: 40, y: 33, "font-size": 11, class: "t2 mono"}, short(gr.value)));
   return g;
 }
 function linkGraph(m) {
@@ -1481,19 +1569,20 @@ function renderEval(j) {
   countUp($("e-total"), j.total, v => v.toFixed(1));
   const parts = [   // colours checked with the dataviz palette validator (neighbours in a stack, light surface)
     {name: "Members caught", what: "of ring members caught while flagging only 2% of honest applications",
-     w: 50, v: j.parts.recall_at_2pct_fpr, col: "#4f5bd5"},
-    {name: "Ring precision", what: "of the rings we report are real rings", w: 25, v: j.parts.ring_precision, col: "#0e9f8a"},
-    {name: "Ring recall", what: "of the real rings we found", w: 25, v: j.parts.ring_recall, col: "#f47230"},
+     w: 50, v: j.parts.recall_at_2pct_fpr, col: "var(--s1)", fg: "var(--s1-ink)"},
+    {name: "Ring precision", what: "of the rings we report are real rings", w: 25, v: j.parts.ring_precision,
+     col: "var(--s2)", fg: "var(--s2-ink)"},
+    {name: "Ring recall", what: "of the real rings we found", w: 25, v: j.parts.ring_recall, col: "var(--s3)", fg: "var(--s3-ink)"},
   ];
   const seg = clear($("seg")), legend = clear($("seg-legend")), tiles = clear($("e-parts"));
   const missed = Math.max(0, 100 - j.total);
-  const blocks = parts.map(p => ({label: p.name, pts: p.w * p.v, of: p.w, col: p.col}))
-    .concat([{label: "Points missed", pts: missed, col: "#eceef2", fg: "#5b6575"}]);
+  const blocks = parts.map(p => ({label: p.name, pts: p.w * p.v, of: p.w, col: p.col, fg: p.fg}))
+    .concat([{label: "Points missed", pts: missed, col: "var(--seg-miss)", fg: "var(--muted)"}]);
   for (const b of blocks) {
     if (b.pts <= 0) continue;               // a part at zero draws nothing
     const desc = b.label + ": " + b.pts.toFixed(1) + (b.of ? " of " + b.of : "") + " points";
     const blk = el("div", {cls: "blk", tabindex: 0, "aria-label": desc,
-      style: "flex:" + b.pts + " 1 0;background:" + b.col + ";color:" + (b.fg || ink(b.col))},
+      style: "flex:" + b.pts + " 1 0;background:" + b.col + ";color:" + b.fg},
       b.pts >= 7 ? el("span", {text: b.pts.toFixed(1)}) : null);
     blk.addEventListener("pointermove", e => showTip(e.clientX, e.clientY, [[b.pts.toFixed(1) + " points", b.label]]));
     blk.addEventListener("pointerleave", hideTip);
@@ -1522,7 +1611,72 @@ async function runEvaluate() {
   } catch (err) { $("eval-info").hidden = true; msg($("eval-msg"), "info", err.message); }
 }
 
-// ---- start: icons, then pick up where the server is (the page may have been reloaded)
+// ---- theme and background
+function ringSrc(hash) {
+  return "/ringview?theme=" + theme() + "&t=" + Date.now() + (hash ? "#" + encodeURIComponent(hash) : "");
+}
+function theme() { return document.documentElement.dataset.theme === "paper" ? "paper" : "night"; }
+function setTheme(t, save) {
+  document.documentElement.dataset.theme = t;
+  if (save) { try { localStorage.setItem("ps02-theme", t); } catch (e) { /* private window: not remembered */ } }
+  const b = clear($("theme-btn")), other = t === "night" ? "paper" : "night";
+  b.append(icon(other === "paper" ? "sun" : "moon", 14), other === "paper" ? "Light" : "Night");
+  b.setAttribute("aria-label", "Switch to the " + (other === "paper" ? "light" : "night") + " look");
+  $("rv-full").href = "/ringview?theme=" + t;
+  if (state.detect) {
+    let hash = "";
+    try { hash = $("rings").contentWindow.location.hash.slice(1); } catch (e) { /* not loaded yet */ }
+    $("rings").src = ringSrc(decodeURIComponent(hash));
+    if ($("s-detect").classList.contains("on")) drawWaffle(state.detect.squares, false);
+  }
+}
+$("theme-btn").addEventListener("click", () => setTheme(theme() === "night" ? "paper" : "night", true));
+
+// guilloché: braids of wavy circles and waves, as printed on banknotes and cheques to make forgery hard
+function wavyRing(cx, cy, R0, A, n, phase) {
+  let d = "";
+  for (let i = 0, pts = 4 * n + 120; i <= pts; i++) {
+    const t = i / pts * 2 * Math.PI, r = R0 + A * Math.sin(n * t + phase);
+    d += (i ? "L" : "M") + (cx + r * Math.cos(t)).toFixed(1) + " " + (cy + r * Math.sin(t)).toFixed(1);
+  }
+  return d + "Z";
+}
+function rosette(g, cx, cy, s, mark) {
+  const bands = [[300, 24, 40, 9, "g1"], [236, 18, 30, 8, "g2"], [172, 26, 20, 8, "g3"], [104, 20, 12, 7, "g2"]];
+  for (const [R0, A, n, K, cls] of bands) {
+    for (let k = 0; k < K; k++) g.append(sv("path", {d: wavyRing(cx, cy, R0 * s, A * s, n, k * 2 * Math.PI / K), class: "gl " + cls}));
+  }
+  if (mark) g.append(sv("text", {x: cx, y: cy, class: "gmark", "font-size": Math.round(110 * s), "text-anchor": "middle",
+    "dominant-baseline": "central"}, "₹"));
+}
+function waves(g, x0, x1, y0, A, lambda, K, cls) {
+  for (let k = 0; k < K; k++) {
+    let d = "";
+    for (let x = x0, i = 0; x <= x1; x += 5, i++) {
+      const env = .55 + .45 * Math.sin((x - x0) / (lambda * 7) * 2 * Math.PI);
+      d += (i ? "L" : "M") + x.toFixed(1) + " " + (y0 + A * env * Math.sin(x / lambda * 2 * Math.PI + k * 2 * Math.PI / K)).toFixed(1);
+    }
+    g.append(sv("path", {d, class: "gl " + cls}));
+  }
+}
+function drawBackdrop() {
+  const W = innerWidth, H = innerHeight, s = Math.max(.75, Math.min(1.25, W / 1500));
+  const svg = sv("svg", {width: W, height: H, viewBox: "0 0 " + W + " " + H}), g = sv("g");
+  rosette(g, W * .93, H * .52, s, true);
+  rosette(g, W * .02, H * .98, s * .8, false);
+  waves(g, -20, W + 20, H * .86, 22, 70, 8, "g2");
+  waves(g, -20, W + 20, H * .86, 34, 140, 6, "g1");
+  svg.append(g);
+  clear($("bgfx")).append(svg);
+  const hs = sv("svg", {width: 780, height: 780, viewBox: "0 0 780 780"}), hg = sv("g");
+  rosette(hg, 390, 390, 1.15, false);
+  hs.append(hg);
+  clear($("hfx")).append(hs);
+}
+
+// ---- start: theme, background and icons, then pick up where the server is (the page may have been reloaded)
+setTheme(theme(), false);
+drawBackdrop();
 for (const e of document.querySelectorAll("[data-icon]")) e.prepend(icon(e.dataset.icon, +e.dataset.size || 16));
 api("GET", "/api/state").then(j => {
   state.maxBytes = j.max_bytes || state.maxBytes;

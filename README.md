@@ -117,6 +117,7 @@ python app.py                            # opens http://127.0.0.1:8000: Load →
 
 It calls the same detector as `run.py` and adds no fraud logic of its own: load a CSV (or click "Use our test
 data"), run the detector, browse the rings or look up one application, and score the run against an answer key.
+The page opens in a dark "night" look; the button at the top right switches to a light one and remembers the choice.
 `run.py` is unchanged and is still the entry point the organisers score.
 
 Check the package exactly as the organisers will:
