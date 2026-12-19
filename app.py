@@ -18,6 +18,7 @@ import io
 import json
 import math
 import os
+import re
 import sys
 import threading
 import time
@@ -30,7 +31,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 for _p in (ROOT, os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'eval')):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-from detector.core import detect  # noqa: E402
+from detector.core import detect, parse_ts  # noqa: E402  (parse_ts only to sort applications by time for display)
 import ring_view  # noqa: E402
 from bfb_checker import score_ps02  # noqa: E402
 from evaluate import family_table  # noqa: E402
@@ -47,6 +48,9 @@ MAX_BYTES = 30 * 1024 * 1024     # about 200,000 rows of this schema
 MAX_ROWS = 100_000               # the detector takes about 13 s for 50,000 rows on a laptop
 MAX_MATCHES = 20                 # search results shown for a name
 MAX_LINKED = 50                  # applications shown as sharing a phone, SIM or account
+MAX_SQUARES = 6000               # squares in the Detect screen's picture; above this, one square stands for several
+MAX_CARDS = 60                   # ring cards the page may ask for
+_SAMPLE_FACTS = {}
 
 
 class DataError(ValueError):
@@ -135,6 +139,27 @@ def parse_families(data):
     return {r['ring_id']: r['family'] for r in rows if r.get('ring_id') and r.get('family')}
 
 
+def sample_facts():
+    """Size of our test set, for the Load screen: rows, labelled rings and attack families. Read once."""
+    if not _SAMPLE_FACTS:
+        try:
+            with open(SAMPLE['applications'], encoding='utf-8-sig', newline='') as f:
+                rows = sum(1 for _ in csv.DictReader(f))
+            with open(SAMPLE['labels'], encoding='utf-8-sig', newline='') as f:
+                rings = len({r['ring_id'] for r in csv.DictReader(f)})
+            with open(SAMPLE['families'], encoding='utf-8-sig', newline='') as f:
+                families = len({r['family'] for r in csv.DictReader(f)})
+            _SAMPLE_FACTS.update(rows=rows, rings=rings, families=families)
+        except (OSError, KeyError, csv.Error):
+            return {}
+    return dict(_SAMPLE_FACTS)
+
+
+def _day(ts):
+    d = (ts or '').strip()[:10]
+    return d if re.match(r'\d{4}-\d{2}-\d{2}$', d) else None
+
+
 # ---------------------------------------------------------------------------------------------------- the session
 
 class Session:
@@ -154,6 +179,9 @@ class Session:
         self.ring_html = None
         self.by_id = {}
         self.by_value = {}
+        self.facts = {}
+        self.squares = None
+        self.cards = None
 
     # -- load
     def load(self, name, rows, labels=None, families=None):
@@ -169,6 +197,13 @@ class Session:
                 if v:
                     idx[v].append(i)
             self.by_value[col] = idx
+        days = sorted(d for d in (_day(r['ts']) for r in rows) if d)
+        self.facts = {                            # what the file holds, for the Load screen (display only)
+            'phones': len(self.by_value['device_id']), 'sims': len(self.by_value['sim_hash']),
+            'accounts': len(self.by_value['payout_account_hash']),
+            'pins': len({r['pin_code'].strip() for r in rows if r['pin_code'].strip()}),
+            'first': days[0] if days else None, 'last': days[-1] if days else None,
+        }
 
     def load_sample(self):
         with open(SAMPLE['applications'], 'rb') as f:
@@ -197,6 +232,7 @@ class Session:
             'labels': len(self.labels) if self.labels else 0,
             'label_rings': len(set(self.labels.values())) if self.labels else 0,
             'detected': self.res is not None,
+            **self.facts,
         }
 
     # -- detect
@@ -209,7 +245,24 @@ class Session:
         # round the score exactly as run.py writes it, so every number here matches scores.csv
         self.res = [(float('%.6f' % s), ring, why) for s, ring, why in res]
         self.ring_html = None
+        self.cards = None
+        self.squares = self._squares()
         return self.detect_summary()
+
+    def _squares(self):
+        """One square per application in time order (or per k applications in a big file), for the picture of
+        where the rings are. A square is red when the detector gave one of its applications a ring id."""
+        order = sorted(range(len(self.rows)), key=lambda i: (parse_ts(self.rows[i]['ts']), i))
+        k = max(1, math.ceil(len(order) / MAX_SQUARES))
+        sq = {'unit': k, 'ids': [], 'rings': [], 'scores': [], 'n_ring': []}
+        for start in range(0, len(order), k):
+            grp = order[start:start + k]
+            in_ring = [self.res[i][1] for i in grp if self.res[i][1]]
+            sq['ids'].append(self.rows[grp[0]]['application_id'])
+            sq['rings'].append(in_ring[0] if in_ring else '')
+            sq['scores'].append(max(self.res[i][0] for i in grp))
+            sq['n_ring'].append(len(in_ring))
+        return sq
 
     def detect_summary(self):
         if self.res is None:
@@ -223,7 +276,31 @@ class Session:
             'seconds': round(self.seconds, 3), 'scored': len(self.res), 'rings': len(rings),
             'in_rings': sum(len(v) for v in rings.values()),
             'top': [{'ring': g, 'size': len(idx), 'score': max(self.res[i][0] for i in idx)} for g, idx in top[:10]],
+            'squares': self.squares,
         }
+
+    def ring_cards(self, limit=12):
+        """The highest-risk rings with the ring view's own one-sentence description, for the Detect screen."""
+        if self.res is None:
+            raise DataError('Run the detector first.')
+        if self.cards is None:
+            norm, person, ts, _, rings = ring_view.build_rings(self.rows, self.res)
+            cards = []
+            for ring in rings:                         # same order and same sentence as tools/ring_view.py
+                idx = ring['idx']
+                shared = ring_view.shared_values(idx, norm, ring_view.KINDS)
+                if not any(shared.values()) and len({person[i] for i in idx}) == len(idx):
+                    shared.update(ring_view.shared_values(idx, norm, ring_view.SOFT_KINDS))   # as ring_section
+                headline, people, hours, amount = ring_view.describe(ring, norm, person, ts, shared)
+                cards.append({
+                    'id': ring['id'], 'score': ring['score'], 'size': len(idx), 'people': people,
+                    'amount': amount, 'duration': ring_view.duration(hours), 'headline': headline,
+                    'links': {k: len(shared.get(k, [])) for k, _, _ in ring_view.KINDS},
+                    'branch': bool(shared.get('ifsc')),
+                    'first': ts[idx[0]].isoformat()[:16], 'last': ts[idx[-1]].isoformat()[:16],
+                })
+            self.cards = cards
+        return {'total': len(self.cards), 'rings': self.cards[:max(0, min(limit, MAX_CARDS))]}
 
     def ring_view(self):
         if self.res is None:
@@ -251,7 +328,7 @@ class Session:
                 if j != i:
                     o = self.rows[j]
                     linked.append({'application_id': o['application_id'], 'name': o['name'], 'ts': o['ts'],
-                                   'shares': what,
+                                   'shares': what, 'kind': col, 'value': r[col],
                                    'score': self.res[j][0] if self.res is not None else None,
                                    'ring': self.res[j][1] if self.res is not None else None})
         card['linked'] = linked[:MAX_LINKED]
@@ -341,7 +418,14 @@ class Handler(BaseHTTPRequestHandler):
             if method == 'GET' and url.path == '/api/state':
                 with s.lock:
                     return self._json(200, {'data': s.info() if s.rows else None, 'detect': s.detect_summary(),
-                                            'max_bytes': MAX_BYTES, 'max_rows': MAX_ROWS})
+                                            'max_bytes': MAX_BYTES, 'max_rows': MAX_ROWS, 'sample': sample_facts()})
+            if method == 'GET' and url.path == '/api/rings':
+                try:
+                    limit = int(q.get('limit', ['12'])[0])
+                except ValueError:
+                    raise DataError('limit must be a number.')
+                with s.lock:
+                    return self._json(200, s.ring_cards(limit))
             if method == 'GET' and url.path == '/api/lookup':
                 with s.lock:
                     return self._json(200, s.lookup(q.get('q', [''])[0]))
@@ -442,300 +526,1015 @@ color:#5b6575;margin:40px}</style></head><body>Run the detector to see the rings
 PAGE = r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>One Person, Many Phones · PS-02</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230b1530'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23ff8a8f' stroke-width='1.5' stroke-dasharray='2 2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23e5484d'/%3E%3C/svg%3E">
 <style>
+:root{color-scheme:light;
+--navy:#0b1530;--navy2:#16245a;--ink:#14203b;--ink2:#3a4352;--muted:#5b6575;--faint:#8a93a3;
+--line:#e4e7ee;--line2:#eef0f4;--bg:#f5f7fb;--card:#fff;
+--brand:#4f5bd5;--brand-ink:#3b46b8;--brand-soft:#eef0fd;
+--red:#e5484d;--red-ink:#b3261e;--red-soft:#fdecec;
+--good:#0aac23;--good-ink:#006c10;--good-soft:#e7f6ea;
+--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 28px -16px rgba(16,24,40,.18);
+--font:Inter,"Inter var",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;
+--mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace}
 *{box-sizing:border-box}
-body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#1d2430;
-background:#f4f5f7}
-header{background:#fff;border-bottom:1px solid #dde1e7;padding:14px 28px;display:flex;align-items:center;gap:28px;
-flex-wrap:wrap}
-header h1{font-size:18px;margin:0}header h1 span{color:#5b6575;font-weight:500}
-nav{display:flex;gap:6px}
-nav button{border:1px solid #dde1e7;background:#fff;border-radius:999px;padding:7px 16px;font:inherit;cursor:pointer;
-color:#1d2430}
-nav button b{display:inline-grid;place-content:center;width:20px;height:20px;border-radius:50%;background:#eef0f3;
-font-size:12px;margin-right:6px}
-nav button.on{background:#1f5fbf;border-color:#1f5fbf;color:#fff}nav button.on b{background:#fff;color:#1f5fbf}
-nav button:disabled{opacity:.45;cursor:default}
-#status{margin-left:auto;color:#5b6575;font-size:13px}
-main{padding:24px 28px;max-width:1240px}
-.screen{display:none}.screen.on{display:block}
-.card{background:#fff;border:1px solid #dde1e7;border-radius:14px;padding:20px 24px;margin-bottom:18px}
-h2{font-size:20px;margin:0 0 6px}h3{font-size:14px;margin:14px 0 6px;color:#5b6575;text-transform:uppercase;
-letter-spacing:.04em}
-p.lead{margin:0 0 14px;color:#5b6575}
-.btn{border:none;background:#1f5fbf;color:#fff;border-radius:10px;padding:10px 18px;font:inherit;font-weight:600;
-cursor:pointer}
-.btn.big{font-size:17px;padding:14px 28px}.btn.ghost{background:#eef3fb;color:#1f5fbf}
-.btn:disabled{opacity:.5;cursor:default}
-.row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
-label.file{display:inline-flex;align-items:center;gap:8px;border:1px dashed #9aa6b8;border-radius:10px;padding:9px 14px;
-cursor:pointer;background:#fafbfc}
-label.file input{display:none}
-.stats{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
-.stat{background:#f4f6f9;border-radius:12px;padding:12px 18px;min-width:130px}
-.stat b{display:block;font-size:26px;font-variant-numeric:tabular-nums}.stat span{font-size:13px;color:#5b6575}
-.stat.hero{background:#e9f1fd}.stat.hero b{font-size:40px;color:#1f5fbf}
-table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{text-align:left;padding:6px 10px;border-bottom:1px solid #eef0f3;white-space:nowrap}
-th{color:#5b6575;font-weight:600;background:#fafbfc}
-td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-.scroll{overflow-x:auto}
-.err{background:#fdecea;border:1px solid #f3b8b2;color:#8a1c14;border-radius:10px;padding:10px 14px;margin-top:12px}
-.ok{color:#0f7a5a;font-weight:600}
-.risk-hi{color:#b3261e;font-weight:700}.risk-lo{color:#0f7a5a;font-weight:700}
-a.link{color:#1f5fbf;cursor:pointer;text-decoration:underline}
-.search{display:flex;gap:10px}.search input{flex:1;max-width:420px;font:inherit;padding:10px 14px;border:1px solid #c5ccd6;
-border-radius:10px}
-iframe{width:100%;height:78vh;border:1px solid #dde1e7;border-radius:14px;background:#fff}
-ul.reasons{margin:4px 0;padding-left:20px}
-.muted{color:#5b6575;font-size:13px}
-.spinner{display:inline-block;width:16px;height:16px;border:3px solid #c5d6f2;border-top-color:#1f5fbf;
-border-radius:50%;animation:spin .8s linear infinite;vertical-align:-3px;margin-right:8px}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.5 var(--font);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;
+display:flex;flex-direction:column;min-height:100vh}
+body>main{flex:1;width:100%}
+body>footer{width:100%}
+button,input{font:inherit;color:inherit}
+code,.mono{font-family:var(--mono);font-size:.92em}
+.ico{flex:none;vertical-align:middle}
+.wrap{max-width:1280px;margin:0 auto;padding-left:32px;padding-right:32px;position:relative}
+
+/* header */
+.top{position:relative;color:#fff;overflow:hidden;
+background:radial-gradient(900px 340px at 88% -30%,rgba(229,72,77,.30),transparent 65%),
+radial-gradient(800px 380px at 0% 130%,rgba(79,91,213,.45),transparent 60%),
+linear-gradient(135deg,var(--navy),var(--navy2))}
+.top::before{content:"";position:absolute;inset:0;pointer-events:none;
+background-image:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1.2px);background-size:22px 22px;
+-webkit-mask-image:linear-gradient(to bottom,#000,transparent 85%);mask-image:linear-gradient(to bottom,#000,transparent 85%)}
+.bar{display:flex;align-items:center;gap:16px;padding-top:20px}
+.brand{display:flex;align-items:center;gap:14px}
+.logo{width:46px;height:46px;flex:none}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#ff8a8f}
+.name{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.tchips{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.tchip{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;color:rgba(255,255,255,.88);
+background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);padding:6px 12px;border-radius:999px}
+.tchip .dot{width:7px;height:7px;border-radius:50%;background:#2dd4bf;box-shadow:0 0 0 3px rgba(45,212,191,.25)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding-top:22px}
+.step{appearance:none;border:0;background:transparent;cursor:pointer;text-align:left;display:flex;gap:12px;
+align-items:center;padding:14px 16px 16px;border-radius:14px 14px 0 0;color:#fff;transition:background .2s;min-width:0}
+.step:hover:not(:disabled):not(.on){background:rgba(255,255,255,.07)}
+.step .num{width:32px;height:32px;border-radius:50%;display:grid;place-content:center;font-weight:700;font-size:13.5px;
+border:1.5px solid rgba(255,255,255,.38);flex:none;transition:all .2s}
+.step .tx{min-width:0}
+.step .t{display:block;font-weight:650;font-size:15px}
+.step .s{display:block;font-size:12.5px;color:rgba(255,255,255,.64);white-space:nowrap;overflow:hidden;
+text-overflow:ellipsis}
+.step.done .num{background:#2dd4bf;border-color:#2dd4bf;color:var(--navy)}
+.step.on{background:var(--bg);color:var(--ink)}
+.step.on .s{color:var(--muted)}
+.step.on .num{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 0 0 4px rgba(79,91,213,.18)}
+.step:disabled{cursor:default;opacity:.42}
+.step:focus-visible,.btn:focus-visible,.rc:focus-visible,.seg .blk:focus-visible{outline:3px solid #8f98ff;
+outline-offset:2px}
+
+/* layout */
+main{padding-top:30px;padding-bottom:36px}
+.screen{display:none}
+.screen.on{display:block;animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:22px}
+.head h2{font-size:28px;line-height:1.2;letter-spacing:-.02em;margin:0;font-weight:750}
+.head p{margin:6px 0 0;color:var(--muted);max-width:740px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:24px;
+margin-bottom:18px}
+.card.flush{padding:0;overflow:hidden}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.grid2 .card{margin-bottom:0}
+h3{font-size:17px;margin:0;letter-spacing:-.01em;font-weight:700}
+h4{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:24px 0 10px}
+.muted{color:var(--muted)}.small{font-size:13px}
+.chead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px}
+.chead p{margin:4px 0 0;font-size:13.5px}
+.chead.pad{padding:22px 24px 16px;margin:0;border-bottom:1px solid var(--line2)}
+.sechead{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:30px 0 14px}
+
+/* buttons and messages */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:0;border-radius:12px;padding:11px 18px;
+font-weight:650;cursor:pointer;background:var(--brand);color:#fff;text-decoration:none;white-space:nowrap;
+box-shadow:0 1px 2px rgba(16,24,40,.12),inset 0 1px 0 rgba(255,255,255,.18);
+transition:transform .15s,box-shadow .15s,background .15s}
+.btn:hover:not(:disabled):not(.disabled){background:var(--brand-ink);transform:translateY(-1px);
+box-shadow:0 8px 20px -8px rgba(79,91,213,.7)}
+.btn.lg{padding:15px 26px;font-size:16.5px;border-radius:14px}
+.btn.ghost{background:var(--brand-soft);color:var(--brand-ink);box-shadow:none}
+.btn.ghost:hover:not(:disabled):not(.disabled){background:#e2e5fb;box-shadow:none}
+.btn.sm{padding:8px 13px;font-size:13.5px;border-radius:10px}
+.btn:disabled,.btn.disabled{opacity:.5;cursor:default}
+.btn input[type=file]{display:none}
+.spin{width:16px;height:16px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;
+animation:spin .7s linear infinite;flex:none}
 @keyframes spin{to{transform:rotate(360deg)}}
+.msg{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:12px 16px;margin:0 0 18px;font-size:14px}
+.msg .ico{margin-top:1px}
+.msg.err{background:var(--red-soft);color:#7d1712;border:1px solid #f5c2c0}
+.msg.ok{background:var(--good-soft);color:var(--good-ink);border:1px solid #bfe6c6}
+.msg.info{background:var(--brand-soft);color:var(--brand-ink);border:1px solid #d9ddfa}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;border-radius:999px;
+padding:5px 11px;white-space:nowrap}
+.badge.good{background:var(--good-soft);color:var(--good-ink)}
+.badge.bad,.risk{background:var(--red-soft);color:var(--red-ink)}
+.risk{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;border-radius:999px;
+padding:4px 10px;white-space:nowrap}
+
+/* load */
+.feature{position:relative;overflow:hidden;background:linear-gradient(160deg,#fff 55%,#f2f3ff)}
+.feature::after{content:"";position:absolute;right:-70px;top:-70px;width:230px;height:230px;border-radius:50%;
+border:1.5px dashed rgba(229,72,77,.38);box-shadow:0 0 0 30px rgba(229,72,77,.035),0 0 0 62px rgba(79,91,213,.035);
+pointer-events:none}
+.ibadge{width:46px;height:46px;border-radius:14px;display:grid;place-content:center;background:var(--brand-soft);
+color:var(--brand);margin-bottom:14px;flex:none}
+.ibadge.ok{background:var(--good-soft);color:var(--good-ink);margin:0}
+.feature h3{font-size:20px}
+.feature p{color:var(--muted);margin:8px 0 14px;max-width:440px}
+.facts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+.fact{font-size:13px;font-weight:600;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.fact b{color:var(--brand-ink)}
+.upcard{display:flex;flex-direction:column}
+.upcard .drop{flex:1}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;
+border:2px dashed #c8cee0;border-radius:16px;padding:26px 20px;cursor:pointer;background:#fafbfe;
+transition:all .15s;min-height:178px}
+.drop:hover,.drop.over{border-color:var(--brand);background:var(--brand-soft)}
+.drop .ibadge{margin-bottom:8px}
+.drop input{display:none}
+.dt{font-weight:650;font-size:16px}
+.ds{font-size:13px;color:var(--muted)}
+.ds u{color:var(--brand-ink);text-decoration-thickness:1.5px;text-underline-offset:2px}
+.keyrow{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;border:1px solid var(--line);
+border-radius:14px}
+.keyrow>.ico{color:var(--muted)}
+.keyrow .grow{flex:1;font-size:13.5px}
+.dhead{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.dname{font-weight:700;font-size:17px}
+.dhead .badge{margin-left:auto}
+.cta{display:flex;align-items:center;justify-content:flex-end;gap:16px;margin-top:20px}
+
+/* figures */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:18px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;position:relative;
+box-shadow:var(--shadow)}
+.card .kpi{background:#f8f9fc;border-color:var(--line2);box-shadow:none}
+.kpi .v{font-size:28px;font-weight:750;letter-spacing:-.02em;line-height:1.15}
+.kpi .l{font-size:13px;color:var(--muted);margin-top:3px}
+.kpi .kic{position:absolute;right:16px;top:16px;color:var(--faint)}
+.kpi .kic.red{color:var(--red)}
+.kpi.hero{background:linear-gradient(135deg,var(--navy2),var(--navy));border:0;color:#fff;overflow:hidden}
+.kpi.hero .v{font-size:56px;line-height:1;letter-spacing:-.03em}
+.kpi.hero .l{color:rgba(255,255,255,.74);font-size:14px;margin-top:8px}
+.kpi.hero::after{content:"";position:absolute;right:-34px;bottom:-46px;width:150px;height:150px;border-radius:50%;
+border:1.5px dashed rgba(255,138,143,.6);box-shadow:0 0 0 20px rgba(229,72,77,.09)}
+.k4{grid-template-columns:1.25fr 1fr 1fr 1fr}
+.k3{grid-template-columns:repeat(3,1fr)}
+
+/* tables */
+.tablewrap{overflow:auto;border:1px solid var(--line2);border-radius:12px}
+.tablewrap.short{max-height:320px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{position:sticky;top:0;background:#f8f9fc;color:var(--muted);font-weight:650;font-size:11.5px;text-transform:uppercase;
+letter-spacing:.05em;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--line2);white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:#fafbff}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.mono{font-family:var(--mono);font-size:12.5px;color:var(--ink2)}
+#load-table th{text-transform:none;letter-spacing:0;font-size:12px}
+#load-table th,#load-table td{padding:8px 10px}
+a.link{color:var(--brand-ink);font-weight:600;cursor:pointer;text-decoration:none;font-family:var(--mono);font-size:12.5px}
+a.link:hover{text-decoration:underline}
+details summary{cursor:pointer;color:var(--brand-ink);font-weight:600;font-size:13.5px;width:max-content}
+details[open] summary{margin-bottom:10px}
+
+/* detect */
+.empty{display:flex;align-items:center;gap:22px;padding:30px 28px}
+.empty .big{width:76px;height:76px;border-radius:50%;display:grid;place-content:center;background:var(--brand-soft);
+color:var(--brand);flex:none;border:1.5px dashed #b9c0f3}
+.empty b{font-size:17px;display:block;margin-bottom:2px}
+.legend{display:flex;gap:18px;font-size:13px;color:var(--ink2);flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.legend b{font-variant-numeric:tabular-nums}
+.sw{width:11px;height:11px;border-radius:3px;display:inline-block;flex:none}
+.wf{position:relative}
+#waffle{display:block;touch-action:none}
+.axis{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin-top:10px}
+.axis .mid{display:inline-flex;align-items:center;gap:6px;color:var(--faint)}
+.rings{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.rings .msg{grid-column:1/-1}
+.rc{appearance:none;text-align:left;cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:16px;
+padding:16px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow);
+transition:transform .15s,box-shadow .15s,border-color .15s}
+.rc:hover{transform:translateY(-3px);border-color:#cdd2f6;box-shadow:0 16px 32px -18px rgba(20,32,59,.45)}
+.rc-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rid{font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:.04em}
+.rc-h{font-weight:650;font-size:15px;line-height:1.42;color:var(--ink)}
+.rc-links{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink2);background:#f3f5f9;
+border-radius:999px;padding:4px 10px 4px 8px;white-space:nowrap}
+.rc-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);
+border-top:1px solid var(--line2);padding-top:10px;margin-top:auto}
+.rc-go{display:inline-flex;align-items:center;gap:4px;color:var(--brand-ink);font-weight:650}
+
+/* explore */
+.search{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:14px;padding:6px 6px 6px 16px;
+background:#fff;transition:border-color .15s,box-shadow .15s}
+.search:focus-within{border-color:var(--brand);box-shadow:0 0 0 4px rgba(79,91,213,.12)}
+.search>.ico{color:var(--faint)}
+.search input{flex:1;border:0;outline:0;font-size:16.5px;padding:9px 0;background:transparent;min-width:0}
+kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;
+padding:1px 7px;color:var(--muted)}
+.lk-head{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.avatar{width:60px;height:60px;border-radius:50%;display:grid;place-content:center;font-weight:750;font-size:21px;flex:none;
+background:var(--brand-soft);color:var(--brand-ink)}
+.lk.bad .avatar{background:var(--red-soft);color:var(--red-ink)}
+.lk.okay .avatar{background:var(--good-soft);color:var(--good-ink)}
+.lk-name{font-size:24px;font-weight:750;letter-spacing:-.02em;line-height:1.2}
+.lk-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--muted);margin-top:6px;align-items:center}
+.pill{font-family:var(--mono);font-size:12.5px;background:#f1f3f8;border-radius:7px;padding:2px 8px;color:var(--ink2)}
+.lk-right{margin-left:auto;display:flex;align-items:center;gap:16px}
+.gauge{width:78px;height:78px;border-radius:50%;display:grid;place-content:center;position:relative;flex:none}
+.gauge::before{content:"";position:absolute;inset:8px;border-radius:50%;background:#fff}
+.gauge b{position:relative;font-size:20px;text-align:center;line-height:1}
+.gauge small{position:relative;display:block;font-size:10px;color:var(--muted);font-weight:700;text-align:center;
+margin-top:3px;text-transform:uppercase;letter-spacing:.08em}
+.verdict{display:flex;gap:11px;align-items:center;border-radius:14px;padding:12px 16px;min-width:240px}
+.verdict b{display:block;font-size:15.5px}
+.verdict span{display:block;font-size:13px}
+.verdict.bad{background:var(--red-soft);color:var(--red-ink)}
+.verdict.ok{background:var(--good-soft);color:var(--good-ink)}
+.truth{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);border:1px dashed #cdd3df;
+border-radius:8px;padding:3px 9px;margin-top:14px}
+.lk-sec{margin-top:24px}
+.lk-sec h4{margin-top:0}
+.reasons{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.reasons li{display:flex;gap:10px;align-items:flex-start;background:#f8f9fc;border-radius:12px;padding:10px 14px}
+.reasons li .ico{margin-top:2px}
+.lk.bad .reasons .ico{color:var(--red)}
+.lk.okay .reasons .ico{color:var(--faint)}
+.graphbox{border:1px solid var(--line2);border-radius:14px;padding:16px;background:
+radial-gradient(rgba(20,32,59,.06) 1px,transparent 1.2px) 0 0/18px 18px,#fcfcfe}
+.graph{display:block;width:100%;max-width:1000px;height:auto;margin:0 auto}
+.graph text{font-family:var(--font)}
+.graph .mono{font-family:var(--mono)}
+.graph .node{cursor:pointer}
+.graph .node:hover .box{stroke:var(--brand);stroke-width:2}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 18px;font-size:13px;
+margin-top:6px}
+.fields span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.fields b{font-family:var(--mono);font-weight:500;font-size:12.5px;word-break:break-all}
+iframe{display:block;width:100%;height:80vh;border:0;background:#f4f5f7}
+
+/* evaluate */
+.score-top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:20px;flex-wrap:wrap}
+.hero-n{font-size:76px;font-weight:800;letter-spacing:-.045em;line-height:1}
+.hero-n .of{font-size:26px;font-weight:650;color:var(--faint);letter-spacing:-.01em;margin-left:8px}
+.formula{font-size:13.5px;color:var(--ink2);background:#f6f7fb;border:1px solid var(--line2);border-radius:12px;
+padding:10px 14px}
+.formula i{font-style:normal;color:var(--faint);margin:0 5px}
+.seg{display:flex;gap:2px;height:28px}
+.seg .blk{border-radius:4px;display:flex;align-items:center;padding:0 10px;font-size:13px;font-weight:700;min-width:0;
+cursor:default;transition:filter .15s}
+.seg .blk:hover,.seg .blk:focus{filter:brightness(1.08)}
+.seg-legend{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:12px;font-size:13px;color:var(--ink2)}
+.seg-legend span{display:inline-flex;align-items:center;gap:7px}
+.part .top2{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;color:var(--ink2)}
+.part .v{font-size:32px;margin-top:8px}
+.part .pts{margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);font-size:13px;color:var(--ink2)}
+.part .pts b{font-variant-numeric:tabular-nums}
+.meters{display:grid;grid-template-columns:minmax(190px,1.2fr) minmax(150px,.8fr) 1fr 1fr}
+.meters>div{padding:12px 10px;border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:12px;min-width:0}
+.meters>div:nth-last-child(-n+4){border-bottom:0}
+.meters .mh{font-size:11.5px;font-weight:650;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
+padding-top:0;border-bottom:1px solid var(--line)}
+.fname b{display:block;font-weight:650}
+.fname span{font-size:11.5px;color:var(--faint);font-family:var(--mono)}
+.meter{flex:1;height:8px;border-radius:999px;background:#e4e7fb;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:999px;background:var(--brand);width:0;
+transition:width .9s cubic-bezier(.2,.7,.2,1)}
+.mv{width:46px;text-align:right;font-variant-numeric:tabular-nums;font-weight:650;font-size:13.5px}
+
+/* misc */
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--navy);color:#fff;border-radius:10px;padding:8px 11px;
+font-size:12.5px;line-height:1.45;box-shadow:0 10px 30px -10px rgba(0,0,0,.5);max-width:300px}
+#tip span{color:rgba(255,255,255,.72)}
+footer{color:var(--faint);font-size:12.5px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
+padding-top:16px;padding-bottom:30px;border-top:1px solid var(--line)}
+@media (max-width:1020px){.grid2,.k3,.k4,.rings{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,1fr)}
+.tchips{display:none}.meters{grid-template-columns:1fr 1fr}.lk-right{margin-left:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style></head>
 <body>
-<header><h1>One Person, Many Phones <span>· PS-02 analyst app</span></h1>
-<nav id="tabs">
-<button data-s="load" class="on"><b>1</b>Load</button>
-<button data-s="detect" disabled><b>2</b>Detect</button>
-<button data-s="explore" disabled><b>3</b>Explore</button>
-<button data-s="evaluate" disabled><b>4</b>Evaluate</button>
-</nav><div id="status">Runs on this computer only</div></header>
-<main>
+<header class="top">
+<div class="wrap bar">
+<div class="brand">
+<svg class="logo" viewBox="0 0 44 44" aria-hidden="true">
+<circle cx="22" cy="22" r="21" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.18)"/>
+<circle cx="22" cy="22" r="14" fill="none" stroke="#ff8a8f" stroke-width="1.3" stroke-dasharray="2.5 2.5" opacity=".75"/>
+<g stroke="#ff8a8f" stroke-width="1.4" opacity=".9"><line x1="22" y1="22" x2="22" y2="8"/><line x1="22" y1="22" x2="34.1" y2="15"/>
+<line x1="22" y1="22" x2="34.1" y2="29"/><line x1="22" y1="22" x2="22" y2="36"/><line x1="22" y1="22" x2="9.9" y2="29"/>
+<line x1="22" y1="22" x2="9.9" y2="15"/></g>
+<g fill="#0b1530" stroke="#ff8a8f" stroke-width="1.6"><circle cx="22" cy="8" r="2.6"/><circle cx="34.1" cy="15" r="2.6"/>
+<circle cx="34.1" cy="29" r="2.6"/><circle cx="22" cy="36" r="2.6"/><circle cx="9.9" cy="29" r="2.6"/>
+<circle cx="9.9" cy="15" r="2.6"/></g>
+<circle cx="22" cy="22" r="5.6" fill="#e5484d"/>
+</svg>
+<div><div class="eyebrow">Fraud-ring detection for instant loans</div><div class="name">One Person, Many Phones</div></div>
+</div>
+<div class="tchips">
+<span class="tchip"><span class="dot"></span>Offline · runs on this computer</span>
+<span class="tchip">Team kpn_balance · PS-02</span>
+</div>
+</div>
+<nav class="wrap steps" id="tabs" role="tablist">
+<button class="step on" data-s="load" data-n="1" role="tab"><span class="num">1</span><span class="tx"><span class="t">Load</span>
+<span class="s">Choose the data</span></span></button>
+<button class="step" data-s="detect" data-n="2" role="tab" disabled><span class="num">2</span><span class="tx">
+<span class="t">Detect</span><span class="s">Find the rings</span></span></button>
+<button class="step" data-s="explore" data-n="3" role="tab" disabled><span class="num">3</span><span class="tx">
+<span class="t">Explore</span><span class="s">Rings and look-ups</span></span></button>
+<button class="step" data-s="evaluate" data-n="4" role="tab" disabled><span class="num">4</span><span class="tx">
+<span class="t">Evaluate</span><span class="s">Score the run</span></span></button>
+</nav>
+</header>
 
-<section class="screen on" id="s-load"><div class="card">
-<h2>Load applications</h2>
-<p class="lead">A CSV of loan applications with the PS-02 columns. Nothing leaves this computer.</p>
-<div class="row">
-<button class="btn" id="use-sample">Use our test data</button>
-<span class="muted">or</span>
-<label class="file"><input type="file" id="file-apps" accept=".csv,text/csv">Choose applications.csv…</label>
-<label class="file"><input type="file" id="file-labels" accept=".csv,text/csv">Answer key (optional)…</label>
+<main class="wrap">
+
+<section class="screen on" id="s-load">
+<div class="head"><div><h2>Load applications</h2>
+<p>Start with our test set, or bring your own CSV with the 11 PS-02 columns. Files are read on this computer and are
+never sent anywhere.</p></div></div>
+<div class="grid2">
+<div class="card feature">
+<div class="ibadge" data-icon="db" data-size="22"></div>
+<h3>Our test set</h3>
+<p>Synthetic instant-loan applications with fraud rings hidden among honest families, neighbours and village service
+centres, plus the answer key to score the run.</p>
+<div class="facts" id="sample-facts"></div>
+<button class="btn lg" id="use-sample"><span data-icon="play" data-size="18"></span>Use our test data</button>
+</div>
+<div class="card upcard">
+<label class="drop" id="drop"><input type="file" id="file-apps" accept=".csv,text/csv">
+<span class="ibadge" data-icon="upload" data-size="22"></span>
+<span class="dt">Drop <span class="mono">applications.csv</span> here</span>
+<span class="ds">or <u>browse your computer</u> · CSV, UTF-8, up to <span id="max-mb">30</span> MB</span>
+</label>
+<div class="keyrow"><span data-icon="key" data-size="18"></span>
+<div class="grow"><b>Answer key</b> <span class="muted">· optional <span class="mono">labels.csv</span>, to score the run</span></div>
+<label class="btn ghost sm disabled" id="labels-btn" title="Load applications first"><input type="file" id="file-labels"
+accept=".csv,text/csv" disabled>Add answer key</label></div>
+</div>
 </div>
 <div id="load-msg"></div>
-</div>
 <div class="card" id="load-info" hidden>
-<div class="stats" id="load-stats"></div>
-<h3>First rows</h3><div class="scroll"><table id="load-table"></table></div>
-<p><button class="btn" id="to-detect">Next: detect →</button></p>
-</div></section>
-
-<section class="screen" id="s-detect"><div class="card">
-<h2>Detect rings</h2>
-<p class="lead">Scores every application with the detector that <code>run.py</code> uses, and groups the applications
-that belong to one ring.</p>
-<button class="btn big" id="run-detect">Run detector</button>
-<div id="detect-msg"></div>
+<div class="dhead"><div class="ibadge ok" data-icon="file" data-size="22"></div>
+<div><div class="dname" id="d-name"></div><div class="muted small" id="d-sub"></div></div>
+<span class="badge good"><span data-icon="check" data-size="14"></span>Loaded</span></div>
+<div class="kpis" id="load-stats"></div>
+<h4>First rows</h4>
+<div class="tablewrap"><table id="load-table"></table></div>
+<div class="cta"><span class="muted small">Next, score every application.</span>
+<button class="btn" id="to-detect">Go to Detect<span data-icon="arrow" data-size="16"></span></button></div>
 </div>
-<div class="card" id="detect-info" hidden>
-<div class="stats" id="detect-stats"></div>
-<h3>Highest-risk rings</h3><table id="detect-table"></table>
-<p><button class="btn" id="to-explore">Next: explore →</button></p>
-</div></section>
-
-<section class="screen" id="s-explore">
-<div class="card"><h2>Look up an application</h2>
-<p class="lead">Type an application id, such as A00024, or part of a name.</p>
-<form class="search" id="search"><input id="q" placeholder="A00024 or Nayak" autocomplete="off">
-<button class="btn">Look up</button></form>
-<div id="lookup"></div></div>
-<iframe id="rings" title="Ring view" src="about:blank"></iframe>
 </section>
 
-<section class="screen" id="s-evaluate"><div class="card">
-<h2>Evaluate</h2>
-<p class="lead">The official PS-02 metric against the answer key, calculated now from this run:
-50 × recall at 2% false positives + 25 × ring precision + 25 × ring recall.</p>
+<section class="screen" id="s-detect">
+<div class="head"><div><h2>Detect rings</h2>
+<p>Scores every application with the same detector <code>run.py</code> uses, then groups the applications that belong to
+one ring.</p></div>
+<button class="btn lg" id="run-detect"><span data-icon="play" data-size="18"></span>Run detector</button></div>
+<div id="detect-msg"></div>
+<div class="card empty" id="detect-empty"><div class="big" data-icon="target" data-size="30"></div>
+<div><b>Nothing scored yet</b><span class="muted" id="detect-empty-t">Click Run detector to score every application.</span>
+</div></div>
+<div id="detect-info" hidden>
+<div class="kpis k4">
+<div class="kpi hero"><div class="v" id="k-rings">0</div><div class="l">rings found</div></div>
+<div class="kpi"><span class="kic" data-icon="clock" data-size="18"></span><div class="v" id="k-time">0</div>
+<div class="l">to score every application</div></div>
+<div class="kpi"><span class="kic" data-icon="users" data-size="18"></span><div class="v" id="k-scored">0</div>
+<div class="l">applications scored</div></div>
+<div class="kpi"><span class="kic red" data-icon="alert" data-size="18"></span><div class="v" id="k-inrings">0</div>
+<div class="l" id="k-inrings-l">applications in rings</div></div>
+</div>
+<div class="card">
+<div class="chead"><div><h3>Where the rings are</h3><p class="muted" id="waffle-cap"></p></div>
+<div class="legend"><span><i class="sw" style="background:#e5484d"></i>In a ring <b id="lg-in"></b></span>
+<span><i class="sw" style="background:#dde2ea"></i>Not in a ring <b id="lg-out"></b></span></div></div>
+<div class="wf"><canvas id="waffle" aria-label="Every application as a square; red squares are in a flagged ring"></canvas></div>
+<div class="axis"><span id="ax-first"></span><span class="mid">arrival order<span data-icon="arrow" data-size="14"></span></span>
+<span id="ax-last"></span></div>
+<details class="lk-sec" id="members-box"><summary id="members-sum">View ring members as a table</summary>
+<div class="tablewrap short"><table id="members-table"></table></div></details>
+</div>
+<div class="sechead"><div><h3>Highest-risk rings</h3><p class="muted small" style="margin:4px 0 0">Click a ring to see who
+is in it and what they share.</p></div>
+<button class="btn ghost" id="see-all"><span>See all <span id="all-n"></span> rings</span><span data-icon="arrow"
+data-size="16"></span></button></div>
+<div class="rings" id="ring-cards"></div>
+</div>
+</section>
+
+<section class="screen" id="s-explore">
+<div class="head"><div><h2>Explore</h2>
+<p>Look up any application, or browse every flagged ring with the reasons behind it.</p></div></div>
+<div class="card">
+<form class="search" id="search"><span data-icon="search" data-size="20"></span>
+<input id="q" placeholder="Application id or name, e.g. A00024 or Nayak" autocomplete="off" aria-label="Application id or name">
+<kbd title="Press / to search">/</kbd><button class="btn">Look up</button></form>
+</div>
+<div id="lookup"></div>
+<div class="card flush">
+<div class="chead pad"><div><h3>All flagged rings</h3><p class="muted">Highest risk first. Each ring shows why it was
+flagged, who is in it and what they share. This is the same view as <code>tools/ring_view.py</code>.</p></div>
+<a class="btn ghost sm" href="/ringview" target="_blank" rel="noopener">Open full screen<span data-icon="ext" data-size="15"></span></a></div>
+<iframe id="rings" title="Ring view" src="about:blank"></iframe>
+</div>
+</section>
+
+<section class="screen" id="s-evaluate">
+<div class="head"><div><h2>Evaluate</h2>
+<p>The official PS-02 metric, calculated now from this run against the answer key. The detector never sees the answer
+key.</p></div></div>
 <div id="eval-msg"></div>
 <div id="eval-info" hidden>
-<div class="stats" id="eval-stats"></div>
-<div id="eval-fam-wrap"><h3>Per attack family</h3><table id="eval-table"></table></div>
-</div></div></section>
+<div class="card">
+<div class="score-top"><div><div class="hero-n"><span id="e-total">0</span><span class="of">/ 100</span></div>
+<div class="muted" style="margin-top:8px">official PS-02 score on <span id="e-name"></span></div></div>
+<div class="formula">50 × members caught <i>+</i> 25 × ring precision <i>+</i> 25 × ring recall</div></div>
+<div class="seg" id="seg"></div>
+<div class="seg-legend" id="seg-legend"></div>
+</div>
+<div class="kpis k3" id="e-parts"></div>
+<div class="card" id="fam-card"><div class="chead"><div><h3>By attack family</h3>
+<p class="muted">Members caught: the share of the family's ring members scored above the line where 2% of honest
+applications would be flagged. Rings recovered: the share of its rings that came back as one detected ring (Jaccard
+0.5 or more).</p></div></div>
+<div class="meters" id="fam"></div></div>
+</div>
+</section>
 
 </main>
+<footer class="wrap"><span>Team kpn_balance · PS-02 One Person, Many Phones</span>
+<span>Same detector as <code>run.py</code> · Python standard library only · nothing leaves this computer</span></footer>
+<div id="tip" role="tooltip" hidden></div>
+
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-function el(tag, props, ...kids) {             // build DOM nodes; text always goes in as text, never as HTML
+const SVGNS = "http://www.w3.org/2000/svg";
+const RM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const RED = "#e5484d", GRAY = "#dde2ea", GOOD = "#0aac23", CRIT = "#dc3c3d";
+// colours checked with the dataviz palette validator (all pairs, light surface)
+const KIND = {
+  device_id: {one: "phone", many: "phones", icon: "phone", col: "#1f5fbf"},
+  sim_hash: {one: "SIM", many: "SIMs", icon: "sim", col: "#0e9f8a"},
+  payout_account_hash: {one: "bank account", many: "bank accounts", icon: "bank", col: "#c0561a"},
+};
+const ICONS = {
+  phone: [["rect", {x: 7, y: 2.5, width: 10, height: 19, rx: 2.2}], ["path", {d: "M11 18.5h2"}]],
+  sim: [["path", {d: "M7 2.5h7l5 5v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z"}],
+        ["rect", {x: 8.5, y: 11, width: 7, height: 7, rx: 1.2}]],
+  bank: [["path", {d: "M3 9.5 12 4l9 5.5"}], ["path", {d: "M5 10v8M9.7 10v8M14.3 10v8M19 10v8"}], ["path", {d: "M3 21h18"}]],
+  user: [["circle", {cx: 12, cy: 8, r: 4}], ["path", {d: "M4.5 21c.8-4 4-6 7.5-6s6.7 2 7.5 6"}]],
+  users: [["circle", {cx: 9, cy: 8, r: 3.5}], ["path", {d: "M2.5 20c.7-3.6 3.4-5.5 6.5-5.5s5.8 1.9 6.5 5.5"}],
+          ["path", {d: "M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.7 2.5 3 5.2"}]],
+  search: [["circle", {cx: 11, cy: 11, r: 7}], ["path", {d: "M20.5 20.5 16 16"}]],
+  upload: [["path", {d: "M12 15V4M7 9l5-5 5 5"}], ["path", {d: "M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"}]],
+  play: [["path", {d: "M7 4.5v15l12.5-7.5z", fill: "currentColor"}]],
+  check: [["path", {d: "M5 12.5l4.5 4.5L19 7.5"}]],
+  alert: [["path", {d: "M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"}],
+          ["path", {d: "M12 9.5v4.5M12 17.5h.01"}]],
+  info: [["circle", {cx: 12, cy: 12, r: 9}], ["path", {d: "M12 11v5M12 7.5h.01"}]],
+  arrow: [["path", {d: "M5 12h14M13 6l6 6-6 6"}]],
+  file: [["path", {d: "M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z"}], ["path", {d: "M14 2.5V8h5.5"}],
+         ["path", {d: "M8.5 13h7M8.5 17h7"}]],
+  db: [["ellipse", {cx: 12, cy: 5.5, rx: 8, ry: 3}], ["path", {d: "M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"}],
+       ["path", {d: "M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"}]],
+  clock: [["circle", {cx: 12, cy: 12, r: 9}], ["path", {d: "M12 7v5l3.2 2"}]],
+  key: [["circle", {cx: 7.5, cy: 15.5, r: 4}], ["path", {d: "m10.4 12.6 9.1-9.1M16.5 6.5l3 3M14.5 8.5l2 2"}]],
+  ext: [["path", {d: "M14 4h6v6M20 4l-9 9"}], ["path", {d: "M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"}]],
+  target: [["circle", {cx: 12, cy: 12, r: 9}], ["circle", {cx: 12, cy: 12, r: 5}],
+           ["circle", {cx: 12, cy: 12, r: 1.3, fill: "currentColor"}]],
+  dot: [["circle", {cx: 12, cy: 12, r: 3.5, fill: "currentColor"}]],
+};
+
+// ---- small helpers: every value from a file goes on the page as text, never as HTML
+function el(tag, props, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
-    if (k === "text") e.textContent = v; else if (k === "on") e.addEventListener("click", v);
-    else if (k === "cls") e.className = v; else e.setAttribute(k, v);
+    if (v == null) continue;
+    if (k === "text") e.textContent = v;
+    else if (k === "on") e.addEventListener("click", v);
+    else if (k === "cls") e.className = v;
+    else e.setAttribute(k, v);
   }
+  for (const k of kids) if (k != null && k !== false) e.append(k);
+  return e;
+}
+function sv(tag, attrs, ...kids) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v);
   for (const k of kids) if (k != null) e.append(k);
   return e;
 }
-function clear(e) { while (e.firstChild) e.firstChild.remove(); return e; }
-function pct(x) { return (100 * x).toFixed(1) + "%"; }
-function risk(s) { return el("span", {cls: s >= 0.5 ? "risk-hi" : "risk-lo", text: Math.round(100 * s) + "%"}); }
-function stat(v, label, hero) { return el("div", {cls: "stat" + (hero ? " hero" : "")}, el("b", {text: v}),
-  el("span", {text: label})); }
-function table(t, head, rows, numeric) {
-  clear(t).append(el("tr", {}, ...head.map((h, i) => el("th", {cls: numeric && numeric[i] ? "num" : "", text: h}))));
-  for (const r of rows) t.append(el("tr", {}, ...r.map((c, i) => {
-    const td = el("td", {cls: numeric && numeric[i] ? "num" : ""}); td.append(c == null ? "" : c); return td; })));
+function icon(name, size, extra) {
+  const s = sv("svg", Object.assign({viewBox: "0 0 24 24", width: size || 18, height: size || 18, fill: "none",
+    stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
+    "aria-hidden": "true", class: "ico"}, extra || {}));
+  for (const [t, a] of ICONS[name]) s.append(sv(t, a));
+  return s;
 }
-function showError(box, msg) { clear(box).append(el("div", {cls: "err", text: msg})); }
-function busy(box, msg) { clear(box).append(el("p", {}, el("span", {cls: "spinner"}), msg)); }
+function clear(e) { while (e.firstChild) e.firstChild.remove(); return e; }
+const nf = new Intl.NumberFormat("en-IN");
+const fmt = n => nf.format(n);
+function rupees(x) { x = Math.round(x); return x >= 100000 ? "₹" + (x / 100000).toFixed(1) + " lakh" : "₹" + nf.format(x); }
+function day(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+  return m ? (+m[3]) + " " + MONTHS[+m[2] - 1] + " " + m[1] : (iso || "");
+}
+function when(iso) { const t = /T(\d{2}:\d{2})/.exec(iso || ""); return day(iso) + (t ? ", " + t[1] : ""); }
+function pct(x, d) { return (100 * x).toFixed(d == null ? 1 : d) + "%"; }
+function short(v) { return v && v.length > 14 ? v.slice(0, 7) + "…" + v.slice(-4) : (v || ""); }
+function trunc(s, n) { s = s || ""; return s.length > n ? s.slice(0, n - 1) + "…" : s; }
+function initials(name) {
+  const w = (name || "?").trim().split(/\s+/);
+  return ((w[0] || "?").charAt(0) + (w.length > 1 ? w[w.length - 1].charAt(0) : "")).toUpperCase();
+}
+function human(f) {
+  return f.split("_").map((w, i) => ["kyc", "sim", "id"].includes(w) ? w.toUpperCase()
+    : i ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+function ink(hex) {          // white or near-black text on a coloured fill, whichever reads better
+  const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map(v => v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4));
+  const L = .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+  return 1.05 / (L + .05) >= (L + .05) / .0536 ? "#ffffff" : "#0b0b0b";
+}
+function countUp(node, to, f) {
+  if (RM) { node.textContent = f(to); return; }
+  const t0 = performance.now(), dur = 900;
+  const tick = t => {
+    const p = Math.min(1, (t - t0) / dur);
+    node.textContent = f(p < 1 ? to * (1 - Math.pow(1 - p, 3)) : to);
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function table(t, head, rows, cls) {
+  clear(t);
+  t.append(el("thead", {}, el("tr", {}, ...head.map((h, i) => el("th", {cls: cls && cls[i] === "num" ? "num" : null,
+    text: h})))));
+  const body = el("tbody");
+  for (const r of rows) body.append(el("tr", {}, ...r.map((c, i) => {
+    const td = el("td", {cls: cls ? cls[i] || null : null}); td.append(c == null ? "" : c); return td; })));
+  t.append(body);
+}
+function msg(box, kind, text) {
+  clear(box).append(el("div", {cls: "msg " + kind, role: kind === "err" ? "alert" : "status"},
+    icon(kind === "err" ? "alert" : kind === "ok" ? "check" : "info", 18), el("div", {text})));
+}
+function busy(b, text) { b.disabled = true; b._kids = [...b.childNodes]; clear(b).append(el("span", {cls: "spin"}), text); }
+function idle(b, kids) { b.disabled = false; clear(b); for (const k of kids || b._kids) b.append(k); }
+const tip = $("tip");
+function showTip(x, y, lines) {
+  clear(tip);
+  for (const [strong, weak] of lines) tip.append(el("div", {}, el("b", {text: strong}), weak ? el("span", {text: " " + weak}) : null));
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let left = x + 14, top = y + 16;
+  if (left + r.width > innerWidth - 8) left = x - r.width - 14;
+  if (top + r.height > innerHeight - 8) top = y - r.height - 14;
+  tip.style.left = left + "px"; tip.style.top = top + "px";
+}
+function hideTip() { tip.hidden = true; }
+function link(text, fn) { return el("a", {cls: "link", text, href: "#", on: e => { e.preventDefault(); fn(); }}); }
 
 async function api(method, path, body) {
-  let r;
-  try { r = await fetch(path, {method, body}); }
-  catch (e) { throw new Error("The app stopped answering. Is app.py still running?"); }
-  let j; try { j = await r.json(); } catch (e) { throw new Error("The app stopped answering. Is app.py still running?"); }
+  const down = "The app stopped answering. Is app.py still running?";
+  let r, j;
+  try { r = await fetch(path, {method, body}); } catch (e) { throw new Error(down); }
+  try { j = await r.json(); } catch (e) { throw new Error(down); }
   if (!r.ok) throw new Error(j.error || ("Error " + r.status));
   return j;
 }
 
-let state = {data: null, detect: null, maxBytes: 30 * 1024 * 1024};
-function show(name) {
-  for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.s === name);
+// ---- steps
+const state = {data: null, detect: null, eval: null, maxBytes: 30 * 1048576};
+const tabs = {};
+for (const b of $("tabs").children) { tabs[b.dataset.s] = b; b.addEventListener("click", () => show(b.dataset.s)); }
+function setStep(b, sub, done) {
+  b.querySelector(".s").textContent = sub;
+  b.classList.toggle("done", done);
+  const num = clear(b.querySelector(".num"));
+  if (done) num.append(icon("check", 16, {"stroke-width": 3})); else num.textContent = b.dataset.n;
+}
+function refreshSteps() {
+  const d = state.data, det = state.detect;
+  tabs.detect.disabled = !d; tabs.explore.disabled = !det; tabs.evaluate.disabled = !det;
+  setStep(tabs.load, d ? fmt(d.rows) + " applications" : "Choose the data", !!d);
+  setStep(tabs.detect, det ? det.rings + " rings in " + det.seconds.toFixed(2) + " s" : "Find the rings", !!det);
+  setStep(tabs.explore, "Rings and look-ups", false);
+  setStep(tabs.evaluate, state.eval ? state.eval.total.toFixed(1) + " / 100"
+    : d && !d.labels ? "Needs an answer key" : "Score the run", !!state.eval);
+}
+function show(name, keepScroll) {
+  for (const [k, b] of Object.entries(tabs)) { b.classList.toggle("on", k === name); b.setAttribute("aria-selected", k === name); }
   for (const s of document.querySelectorAll(".screen")) s.classList.toggle("on", s.id === "s-" + name);
+  if (!keepScroll) window.scrollTo({top: 0, behavior: "auto"});
+  if (name === "detect" && state.detect) requestAnimationFrame(() => drawWaffle(state.detect.squares, false));
   if (name === "evaluate") runEvaluate();
+  hideTip();
 }
-function refreshTabs() {
-  const t = $("tabs").children;
-  t[1].disabled = !state.data; t[2].disabled = !state.detect; t[3].disabled = !state.detect;
-  $("status").textContent = state.data ? state.data.name + " · " + state.data.rows.toLocaleString() + " applications"
-    : "Runs on this computer only";
-}
-for (const b of $("tabs").children) b.addEventListener("click", () => show(b.dataset.s));
 
-// ---- Load
-function showData(d, msg, keepDetect) {
-  state.data = d;
-  if (!keepDetect) { state.detect = null; $("rings").src = "about:blank"; clear($("detect-msg"));
-    $("detect-info").hidden = true; }
-  clear($("load-msg")); if (msg) $("load-msg").append(el("p", {cls: "ok", text: msg}));
-  $("load-info").hidden = false;
-  const s = clear($("load-stats"));
-  s.append(stat(d.rows.toLocaleString(), "applications"), stat(d.columns.length, "columns"));
-  if (d.labels) s.append(stat(d.label_rings, "labelled rings in the answer key"));
-  table($("load-table"), d.columns, d.sample);
-  refreshTabs();
+// ---- 1. Load
+function kpi(v, l) { return el("div", {cls: "kpi"}, el("div", {cls: "v", text: v}), el("div", {cls: "l", text: l})); }
+function resetDetect() {
+  state.detect = null; state.eval = null; WF = null;
+  $("rings").src = "about:blank"; clear($("detect-msg")); clear($("lookup")); clear($("ring-cards"));
+  $("detect-info").hidden = true; $("detect-empty").hidden = false;
+  idle($("run-detect"), [icon("play", 18), "Run detector"]);
 }
-$("use-sample").addEventListener("click", async () => {
-  busy($("load-msg"), "Loading our test data…");
-  try { showData((await api("POST", "/api/load-sample")).data, "Loaded our test set, with its answer key."); }
-  catch (e) { showError($("load-msg"), e.message); }
+function showData(d, text, keepDetect) {
+  state.data = d;
+  if (!keepDetect) resetDetect();
+  if (text) msg($("load-msg"), "ok", text);
+  $("load-info").hidden = false;
+  $("d-name").textContent = d.name;
+  $("d-sub").textContent = (d.first ? day(d.first) + " to " + day(d.last) + " · " : "") + d.columns.length + " columns";
+  const k = clear($("load-stats"));
+  k.append(kpi(fmt(d.rows), "applications"), kpi(fmt(d.phones), "different phones"),
+    kpi(fmt(d.accounts), "bank accounts"), kpi(fmt(d.pins), "pin codes"));
+  if (d.labels) k.append(kpi(fmt(d.label_rings), "rings in the answer key"));
+  const hashy = c => c === "device_id" || c === "sim_hash" || c === "payout_account_hash";
+  table($("load-table"), d.columns, d.sample.map(r => r.map((v, i) => hashy(d.columns[i]) ?
+    el("span", {title: v, text: short(v)}) : d.columns[i] === "ts" ? v.replace("T", " ").slice(0, 16) : v)),
+    d.columns.map(c => c === "application_id" || hashy(c) ? "mono" : c === "amount" ? "num" : ""));
+  $("labels-btn").classList.remove("disabled"); $("labels-btn").removeAttribute("title");
+  $("file-labels").disabled = false;
+  $("detect-empty-t").textContent = "Click Run detector to score all " + fmt(d.rows) + " applications.";
+  refreshSteps();
+}
+$("use-sample").addEventListener("click", async e => {
+  const b = e.currentTarget; busy(b, "Loading…");
+  try { showData((await api("POST", "/api/load-sample")).data, "Loaded our test set and its answer key."); }
+  catch (err) { msg($("load-msg"), "err", err.message); }
+  idle(b);
 });
-async function upload(input, kind) {
-  const f = input.files[0]; input.value = "";
+async function uploadFile(f, kind) {
   if (!f) return;
-  if (f.size > state.maxBytes) {          // refuse here, before sending: the server would cut the upload off
-    showError($("load-msg"), f.name + " is " + (f.size / 1e6).toFixed(1) + " MB; the limit is " +
+  if (f.size > state.maxBytes) {       // refuse here, before sending: the server would cut the upload off
+    msg($("load-msg"), "err", f.name + " is " + (f.size / 1e6).toFixed(1) + " MB; the limit is " +
       Math.round(state.maxBytes / 1048576) + " MB.");
     return;
   }
-  busy($("load-msg"), "Reading " + f.name + "…");
+  msg($("load-msg"), "info", "Reading " + f.name + "…");
   try {
     const j = await api("POST", "/api/upload?kind=" + kind + "&name=" + encodeURIComponent(f.name), f);
     if (kind === "labels") {
-      showData(j.data, "Answer key loaded: " + j.data.labels + " ring members in " + j.data.label_rings +
+      state.eval = null;
+      showData(j.data, "Answer key loaded: " + fmt(j.data.labels) + " ring members in " + fmt(j.data.label_rings) +
         " rings.", true);
       if (state.detect) $("rings").src = "/ringview?t=" + Date.now();
-    }
-    else showData(j.data, "Loaded " + f.name + ".");
-  } catch (e) { showError($("load-msg"), e.message); }
+    } else showData(j.data, "Loaded " + f.name + ".");
+  } catch (err) { msg($("load-msg"), "err", err.message); }
 }
-$("file-apps").addEventListener("change", e => upload(e.target, "applications"));
-$("file-labels").addEventListener("change", e => upload(e.target, "labels"));
+$("file-apps").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; uploadFile(f, "applications"); });
+$("file-labels").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; uploadFile(f, "labels"); });
+const drop = $("drop");
+for (const t of ["dragenter", "dragover"]) drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); });
+for (const t of ["dragleave", "drop"]) drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); });
+drop.addEventListener("drop", e => uploadFile(e.dataTransfer.files[0], "applications"));
+for (const t of ["dragover", "drop"]) window.addEventListener(t, e => e.preventDefault());   // a missed drop must not open the file
 $("to-detect").addEventListener("click", () => show("detect"));
 
-// ---- Detect
-function showDetect(d) {
-  state.detect = d; refreshTabs();
-  $("detect-info").hidden = false;
-  clear($("detect-stats")).append(stat(d.seconds.toFixed(2) + " s", "time taken", true),
-    stat(d.scored.toLocaleString(), "applications scored"), stat(d.rings, "rings found"),
-    stat(d.in_rings, "applications in rings"));
-  table($("detect-table"), ["Ring", "Applications", "Risk"], d.top.map(r =>
-    [el("a", {cls: "link", text: r.ring, on: () => openRing(r.ring)}), r.size, risk(r.score)]), [0, 1, 1]);
+// ---- 2. Detect
+$("run-detect").addEventListener("click", async () => {
+  const b = $("run-detect");
+  busy(b, "Scoring " + fmt(state.data.rows) + " applications…"); clear($("detect-msg"));
+  try { const d = await api("POST", "/api/detect"); state.eval = null; showDetect(d, true); }
+  catch (err) { msg($("detect-msg"), "err", err.message); }
+  idle(b, [icon("play", 18), state.detect ? "Run again" : "Run detector"]);
+});
+function showDetect(d, animate) {
+  state.detect = d; refreshSteps();
+  $("detect-empty").hidden = true; $("detect-info").hidden = false;
+  countUp($("k-rings"), d.rings, v => fmt(Math.round(v)));
+  countUp($("k-time"), d.seconds, v => v.toFixed(2) + " s");
+  countUp($("k-scored"), d.scored, v => fmt(Math.round(v)));
+  countUp($("k-inrings"), d.in_rings, v => fmt(Math.round(v)));
+  $("k-inrings-l").textContent = "applications in rings (" + pct(d.in_rings / Math.max(1, d.scored)) + ")";
+  $("lg-in").textContent = fmt(d.in_rings); $("lg-out").textContent = fmt(d.scored - d.in_rings);
+  const sq = d.squares;
+  $("waffle-cap").textContent = sq.unit === 1
+    ? "Each square is one application, in the order it arrived. Hover to see it, click to look it up."
+    : "Each square is " + sq.unit + " applications in a row, in the order they arrived; red means at least one of " +
+      "them is in a ring. Hover to see them, click to look up the first.";
+  $("ax-first").textContent = state.data && state.data.first ? day(state.data.first) : "";
+  $("ax-last").textContent = state.data && state.data.last ? day(state.data.last) : "";
+  const members = [];
+  sq.ids.forEach((id, i) => { if (sq.n_ring[i] && sq.unit === 1) members.push(i); });
+  $("members-box").hidden = sq.unit !== 1;
+  $("members-sum").textContent = "View the " + fmt(members.length) + " ring members as a table";
+  table($("members-table"), ["Application", "Ring", "Risk score"], members.map(i => [
+    link(sq.ids[i], () => lookupFrom(sq.ids[i])), sq.rings[i], pct(sq.scores[i], 0)]), ["", "mono", "num"]);
+  requestAnimationFrame(() => drawWaffle(sq, animate));
+  loadRingCards();
   $("rings").src = "/ringview?t=" + Date.now();
 }
-$("run-detect").addEventListener("click", async () => {
-  const b = $("run-detect"); b.disabled = true; busy($("detect-msg"), "Scoring every application…");
-  try { showDetect(await api("POST", "/api/detect")); clear($("detect-msg")); }
-  catch (e) { showError($("detect-msg"), e.message); }
-  b.disabled = false;
-});
-$("to-explore").addEventListener("click", () => show("explore"));
 
-// ---- Explore
+// the picture of every application: drawn on a canvas, one square each
+let WF = null;
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+}
+function paintCell(i, hl) {
+  const {ctx, cols, step, cell, sq} = WF;
+  const x = (i % cols) * step + 1, y = Math.floor(i / cols) * step + 1;
+  ctx.clearRect(x - 1, y - 1, cell + 2, cell + 2);
+  ctx.fillStyle = sq.n_ring[i] ? RED : GRAY;
+  roundRect(ctx, x, y, cell, cell, 1.6); ctx.fill();
+  if (hl) { ctx.strokeStyle = "#14203b"; ctx.lineWidth = 1.6; roundRect(ctx, x - .3, y - .3, cell + .6, cell + .6, 2); ctx.stroke(); }
+}
+function drawWaffle(sq, animate) {
+  const cv = $("waffle"), width = cv.parentElement.clientWidth;
+  if (!width) return;
+  const n = sq.ids.length, cell = 7, step = 9;
+  const cols = Math.max(10, Math.floor((width - 2) / step)), rows = Math.ceil(n / cols), H = rows * step + 1;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(width * dpr); cv.height = Math.round(H * dpr);
+  cv.style.width = width + "px"; cv.style.height = H + "px";
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const run = (WF && WF.run || 0) + 1;
+  WF = {sq, cols, step, cell, n, ctx, hover: -1, run};
+  if (!animate || RM) { for (let i = 0; i < n; i++) paintCell(i, false); return; }
+  const t0 = performance.now(), dur = 1100;
+  let done = 0;
+  const frame = t => {
+    if (!WF || WF.run !== run) return;
+    const p = Math.min(1, (t - t0) / dur), k = p < 1 ? Math.floor(n * (1 - Math.pow(1 - p, 2))) : n;
+    for (let i = done; i < k; i++) paintCell(i, false);
+    done = k;
+    if (p < 1) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+function cellAt(e) {
+  if (!WF) return -1;
+  const r = $("waffle").getBoundingClientRect();
+  const c = Math.floor((e.clientX - r.left) / WF.step), row = Math.floor((e.clientY - r.top) / WF.step);
+  const i = row * WF.cols + c;
+  return c < 0 || c >= WF.cols || row < 0 || i >= WF.n ? -1 : i;
+}
+function unhover() { if (WF && WF.hover >= 0) paintCell(WF.hover, false); if (WF) WF.hover = -1; hideTip(); }
+$("waffle").addEventListener("mousemove", e => {
+  const i = cellAt(e);
+  if (i < 0) { unhover(); e.currentTarget.style.cursor = "default"; return; }
+  if (i !== WF.hover) { if (WF.hover >= 0) paintCell(WF.hover, false); WF.hover = i; paintCell(i, true); }
+  e.currentTarget.style.cursor = "pointer";
+  const s = WF.sq;
+  showTip(e.clientX, e.clientY, s.unit === 1
+    ? [[s.ids[i], s.rings[i] ? "· in ring " + s.rings[i] : "· not in a ring"], [pct(s.scores[i], 0), "risk score"]]
+    : [[fmt(s.n_ring[i]) + " of " + s.unit, "applications in a ring"], ["From " + s.ids[i], ""]]);
+});
+$("waffle").addEventListener("mouseleave", unhover);
+$("waffle").addEventListener("click", e => { const i = cellAt(e); if (i >= 0) lookupFrom(WF.sq.ids[i]); });
+let resizeT;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => { if (state.detect && $("s-detect").classList.contains("on")) drawWaffle(state.detect.squares, false); }, 150);
+});
+
+// ring cards
+function riskPill(score) { return el("span", {cls: "risk"}, icon("alert", 13), Math.round(100 * score) + "% risk"); }
+function ringCard(r) {
+  const links = el("div", {cls: "rc-links"});
+  for (const [k, n] of Object.entries(r.links)) if (n) links.append(el("span", {cls: "chip"},
+    icon(KIND[k].icon, 14, {style: "color:" + KIND[k].col}), n + " shared " + (n === 1 ? KIND[k].one : KIND[k].many)));
+  if (r.branch) links.append(el("span", {cls: "chip"}, icon("bank", 14), "same bank branch"));
+  if (r.people === 1) links.append(el("span", {cls: "chip"}, icon("user", 14), "one identity, used again"));
+  return el("button", {cls: "rc", type: "button", "aria-label": "Open ring " + r.id, on: () => openRing(r.id)},
+    el("div", {cls: "rc-top"}, el("span", {cls: "rid", text: "RING " + r.id}), riskPill(r.score)),
+    el("div", {cls: "rc-h", text: r.headline}), links,
+    el("div", {cls: "rc-foot"}, el("span", {text: rupees(r.amount) + " asked · from " + day(r.first)}),
+      el("span", {cls: "rc-go"}, "Open", icon("arrow", 14))));
+}
+async function loadRingCards() {
+  const box = $("ring-cards");
+  msg(box, "info", "Describing the rings…");
+  try {
+    const j = await api("GET", "/api/rings?limit=9");
+    clear(box);
+    $("all-n").textContent = j.total;
+    $("see-all").hidden = !j.total;
+    for (const r of j.rings) box.append(ringCard(r));
+    if (!j.rings.length) msg(box, "info", "No ring was flagged in this file.");
+  } catch (err) { msg(box, "err", err.message); }
+}
+$("see-all").addEventListener("click", () => { show("explore"); $("rings").scrollIntoView({behavior: RM ? "auto" : "smooth"}); });
+
+// ---- 3. Explore
 function openRing(id) {
-  show("explore");
+  show("explore", true);
   const f = $("rings");
   try { f.contentWindow.location.hash = id; } catch (e) { f.src = "/ringview#" + encodeURIComponent(id); }
-  f.scrollIntoView({behavior: "smooth"});
+  f.scrollIntoView({behavior: RM ? "auto" : "smooth"});
+}
+function lookupFrom(id) { show("explore"); doLookup(id); }
+function gauge(score, bad) {
+  const p = Math.round(100 * score);
+  return el("div", {cls: "gauge", style: "background:conic-gradient(" + (bad ? CRIT : GOOD) + " " + p + "%,#edf0f5 0)"},
+    el("b", {text: p + "%"}), el("small", {text: "risk"}));
+}
+function curve(x1, y1, x2, y2, col) {
+  const dx = (x2 - x1) / 2;
+  return sv("path", {d: "M" + x1 + " " + y1 + " C" + (x1 + dx) + " " + y1 + " " + (x2 - dx) + " " + y2 + " " + x2 + " " + y2,
+    stroke: col, "stroke-opacity": .55});
+}
+function appNode(x, y, w, a, self) {
+  const h = 48, bad = !!a.ring;
+  const g = sv("g", {class: self ? "self" : "node", transform: "translate(" + x + "," + (y - h / 2) + ")"});
+  g.append(sv("rect", {class: "box", width: w, height: h, rx: 12, fill: "#fff", stroke: self ? "#4f5bd5" : "#d9dee8",
+    "stroke-width": self ? 2 : 1.2}));
+  g.append(sv("circle", {cx: 21, cy: h / 2, r: 6, fill: bad ? CRIT : GOOD, stroke: "#fff", "stroke-width": 2}));
+  g.append(sv("text", {x: 37, y: 20, "font-size": 13.5, "font-weight": 650, fill: "#14203b"}, trunc(a.name || "(no name)", 26)));
+  const sub = sv("text", {x: 37, y: 37, "font-size": 11.5, fill: "#5b6575"});
+  sub.append(sv("tspan", {class: "mono"}, a.application_id),
+    " · " + (a.score == null ? "" : Math.round(100 * a.score) + "% · ") + (bad ? "in ring " + a.ring : "not flagged"));
+  g.append(sub);
+  if (!self) { g.append(sv("title", {}, "Look up " + a.application_id)); g.addEventListener("click", () => doLookup(a.application_id)); }
+  return g;
+}
+function idNode(x, y, w, gr) {
+  const k = KIND[gr.kind], h = 42;
+  const g = sv("g", {transform: "translate(" + x + "," + (y - h / 2) + ")"});
+  g.append(sv("rect", {width: w, height: h, rx: 21, fill: k.col, "fill-opacity": .09, stroke: k.col, "stroke-opacity": .65,
+    "stroke-width": 1.3}));
+  g.append(icon(k.icon, 18, {x: 13, y: 12, style: "color:" + k.col}));
+  g.append(sv("text", {x: 40, y: 18, "font-size": 12.5, "font-weight": 700, fill: "#14203b"},
+    k.one.charAt(0).toUpperCase() + k.one.slice(1) + " · used by " + (gr.apps.size + 1)));
+  g.append(sv("text", {x: 40, y: 33, "font-size": 11, fill: "#5b6575", class: "mono"}, short(gr.value)));
+  return g;
+}
+function linkGraph(m) {
+  const groups = [], gi = new Map(), apps = [], ai = new Map();
+  for (const o of m.linked) {
+    const key = o.kind + "|" + o.value;
+    if (!gi.has(key)) { gi.set(key, groups.length); groups.push({kind: o.kind, value: o.value, apps: new Set()}); }
+    groups[gi.get(key)].apps.add(o.application_id);
+    if (!ai.has(o.application_id)) { ai.set(o.application_id, apps.length); apps.push(o); }
+  }
+  const MAXA = 8, shown = apps.slice(0, MAXA), rowH = 62;
+  const H = Math.max(groups.length, shown.length, 1) * rowH + 10, WD = 1000, cy = H / 2;
+  const xA = 4, wA = 260, xI = 380, wI = 240, xO = 736, wO = 260;
+  const yI = i => cy + (i - (groups.length - 1) / 2) * rowH, yO = j => cy + (j - (shown.length - 1) / 2) * rowH;
+  const svg = sv("svg", {viewBox: "0 0 " + WD + " " + H, width: WD, height: H, class: "graph", role: "img",
+    "aria-label": "This application, the phones, SIMs and bank accounts it shares, and who shares them"});
+  const edges = sv("g", {fill: "none", "stroke-width": 2, "stroke-linecap": "round"});
+  groups.forEach((gr, i) => {
+    edges.append(curve(xA + wA, cy, xI, yI(i), KIND[gr.kind].col));
+    for (const id of gr.apps) { const j = ai.get(id); if (j < MAXA) edges.append(curve(xI + wI, yI(i), xO, yO(j), KIND[gr.kind].col)); }
+  });
+  svg.append(edges);
+  svg.append(appNode(xA, cy, wA, {name: m.row.name, application_id: m.row.application_id, score: m.score, ring: m.ring}, true));
+  groups.forEach((gr, i) => svg.append(idNode(xI, yI(i), wI, gr)));
+  shown.forEach((a, j) => svg.append(appNode(xO, yO(j), wO, a, false)));
+  return {svg, more: apps.length - shown.length, total: apps.length};
 }
 function lookupCard(m) {
-  const r = m.row, box = el("div");
-  box.append(el("h3", {text: r.application_id + " · " + r.name}));
-  const s = el("div", {cls: "stats"});
-  s.append(stat(Math.round(100 * m.score) + "%", "risk score"), stat(m.ring || "none", "ring"),
-    stat(isNaN(+r.amount) || r.amount === "" ? r.amount : "₹" + (+r.amount).toLocaleString("en-IN"),
-      "amount asked"), stat(r.ts.replace("T", " "), "applied"));
-  if (m.label !== undefined) s.append(stat(m.label || "honest", "answer key"));
-  box.append(s);
-  if (m.ring) box.append(el("p", {}, "Member of ring ", el("a", {cls: "link", text: m.ring,
-    on: () => openRing(m.ring)}), " with " + (m.ring_members.length - 1) + " other application(s)."));
-  else box.append(el("p", {text: "Not part of any ring."}));
-  if (m.reasons.length) box.append(el("h3", {text: "What the detector noticed"}),
-    el("ul", {cls: "reasons"}, ...m.reasons.map(x => el("li", {text: x[0].toUpperCase() + x.slice(1)}))));
+  const r = m.row, bad = !!m.ring, scored = m.score != null;
+  const card = el("div", {cls: "card lk " + (scored ? bad ? "bad" : "okay" : "")});
+  const amount = r.amount && !isNaN(+r.amount) ? rupees(+r.amount) : r.amount;
+  const head = el("div", {cls: "lk-head"}, el("div", {cls: "avatar", text: initials(r.name)}),
+    el("div", {}, el("div", {cls: "lk-name", text: r.name || "(no name)"}),
+      el("div", {cls: "lk-meta"}, el("span", {cls: "pill", text: r.application_id}), el("span", {text: when(r.ts)}),
+        el("span", {text: "pin " + r.pin_code}), el("span", {text: amount + " asked"}), el("span", {text: r.channel}))));
+  if (scored) head.append(el("div", {cls: "lk-right"}, gauge(m.score, bad), bad
+    ? el("div", {cls: "verdict bad"}, icon("alert", 22), el("div", {}, el("b", {text: "Flagged"}),
+        el("span", {text: "In ring " + m.ring + " with " + (m.ring_members.length - 1) + " other application" +
+          (m.ring_members.length === 2 ? "" : "s")})))
+    : el("div", {cls: "verdict ok"}, icon("check", 22), el("div", {}, el("b", {text: "Not flagged"}),
+        el("span", {text: "Not part of any ring"})))));
+  card.append(head);
+  if (m.label !== undefined) card.append(el("div", {cls: "truth"}, icon("key", 14),
+    "Answer key (test data only): " + (m.label ? "ring " + m.label : "honest")));
+  if (bad) card.append(el("div", {cls: "lk-sec"}, el("button", {cls: "btn ghost sm", type: "button",
+    on: () => openRing(m.ring)}, "Open ring " + m.ring, icon("arrow", 15))));
+  if (m.reasons && m.reasons.length) card.append(el("div", {cls: "lk-sec"},
+    el("h4", {text: bad ? "Why it was flagged" : "What the detector noticed (not enough to flag it)"}),
+    el("ul", {cls: "reasons"}, ...m.reasons.map(x => el("li", {}, icon(bad ? "alert" : "dot", 16),
+      el("span", {text: x.charAt(0).toUpperCase() + x.slice(1)}))))));
+  const sec = el("div", {cls: "lk-sec"});
   if (m.linked.length) {
-    box.append(el("h3", {text: "Applications sharing a phone, SIM or bank account (" + m.linked_total + ")"}));
+    const g = linkGraph(m);
+    sec.append(el("h4", {text: "Shares a phone, SIM or bank account with " + m.linked_total + " other application" +
+      (m.linked_total === 1 ? "" : "s")}), el("div", {cls: "graphbox"}, g.svg));
+    if (g.more > 0) sec.append(el("p", {cls: "muted small", text: "and " + g.more + " more in the table below"}));
     const t = el("table");
     table(t, ["Application", "Name", "Applied", "Shares", "Risk", "Ring"], m.linked.map(o => [
-      el("a", {cls: "link", text: o.application_id, on: () => doLookup(o.application_id)}), o.name,
-      o.ts.replace("T", " "), o.shares, risk(o.score), o.ring || "none"]));
-    box.append(el("div", {cls: "scroll"}, t));
-  } else box.append(el("p", {cls: "muted", text: "No other application shares its phone, SIM or bank account."}));
-  box.append(el("details", {}, el("summary", {text: "All fields"}),
-    el("pre", {text: JSON.stringify(r, null, 2)})));
-  return box;
+      link(o.application_id, () => doLookup(o.application_id)), o.name, when(o.ts), o.shares,
+      o.score == null ? "" : pct(o.score, 0), o.ring || "none"]), ["", "", "", "", "num", "mono"]);
+    sec.append(el("details", {cls: "lk-sec"}, el("summary", {text: "View as a table"}), el("div", {cls: "tablewrap"}, t)));
+  } else sec.append(el("h4", {text: "Connections"}),
+    el("p", {cls: "muted", text: "No other application shares its phone, SIM or bank account."}));
+  card.append(sec);
+  card.append(el("details", {cls: "lk-sec"}, el("summary", {text: "All fields"}), el("div", {cls: "fields"},
+    ...Object.entries(r).map(([k, v]) => el("div", {}, el("span", {text: k}), el("b", {text: v || "—"}))))));
+  return card;
+}
+function matchList(j, q) {
+  const t = el("table");
+  table(t, ["Application", "Name", "Applied", "Risk", "Ring"], j.matches.map(o => [
+    link(o.application_id, () => doLookup(o.application_id)), o.name, when(o.ts),
+    o.score == null ? "" : pct(o.score, 0), o.ring || "none"]), ["", "", "", "num", "mono"]);
+  return el("div", {cls: "card"}, el("div", {cls: "chead"}, el("div", {}, el("h3", {text: fmt(j.total) +
+    " application" + (j.total === 1 ? "" : "s") + " match “" + q + "”"}), el("p", {cls: "muted", text:
+    j.total > j.matches.length ? "Showing the first " + j.matches.length + ". Click one to look it up." : "Click one to look it up."}))),
+    el("div", {cls: "tablewrap"}, t));
 }
 async function doLookup(q) {
-  $("q").value = q;
-  const box = $("lookup"); busy(box, "Looking up…");
+  q = (q || "").trim(); $("q").value = q;
+  const box = $("lookup");
+  if (!q) { msg(box, "info", "Type an application id, such as A00024, or part of a name."); return; }
   try {
     const j = await api("GET", "/api/lookup?q=" + encodeURIComponent(q));
     clear(box);
     if (j.match) box.append(lookupCard(j.match));
-    else if (!j.matches.length) box.append(el("p", {text: "No application matches “" + q + "”."}));
-    else {
-      box.append(el("p", {text: j.total + " application(s) match" + (j.total > j.matches.length ?
-        ", showing the first " + j.matches.length : "") + ":"}));
-      const t = el("table");
-      table(t, ["Application", "Name", "Applied", "Risk", "Ring"], j.matches.map(o => [
-        el("a", {cls: "link", text: o.application_id, on: () => doLookup(o.application_id)}), o.name,
-        o.ts.replace("T", " "), risk(o.score), o.ring || "none"]));
-      box.append(el("div", {cls: "scroll"}, t));
-    }
-  } catch (e) { showError(box, e.message); }
+    else if (!j.matches.length) msg(box, "info", "No application matches “" + q + "”.");
+    else box.append(matchList(j, q));
+    box.scrollIntoView({behavior: RM ? "auto" : "smooth", block: "nearest"});
+  } catch (err) { msg(box, "err", err.message); }
 }
 $("search").addEventListener("submit", e => { e.preventDefault(); doLookup($("q").value); });
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && $("s-explore").classList.contains("on") && document.activeElement !== $("q")) {
+    e.preventDefault(); $("q").focus();
+  }
+});
 
-// ---- Evaluate
+// ---- 4. Evaluate
+function meterCell(v) {
+  const fill = el("i");
+  requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = (100 * v) + "%"; }));
+  return el("div", {}, el("div", {cls: "meter", role: "meter", "aria-valuenow": Math.round(100 * v),
+    "aria-valuemin": 0, "aria-valuemax": 100}, fill), el("span", {cls: "mv", text: pct(v, 0)}));
+}
+function renderEval(j) {
+  $("eval-info").hidden = false;
+  $("e-name").textContent = state.data ? state.data.name : "";
+  countUp($("e-total"), j.total, v => v.toFixed(1));
+  const parts = [   // colours checked with the dataviz palette validator (neighbours in a stack, light surface)
+    {name: "Members caught", what: "of ring members caught while flagging only 2% of honest applications",
+     w: 50, v: j.parts.recall_at_2pct_fpr, col: "#4f5bd5"},
+    {name: "Ring precision", what: "of the rings we report are real rings", w: 25, v: j.parts.ring_precision, col: "#0e9f8a"},
+    {name: "Ring recall", what: "of the real rings we found", w: 25, v: j.parts.ring_recall, col: "#f47230"},
+  ];
+  const seg = clear($("seg")), legend = clear($("seg-legend")), tiles = clear($("e-parts"));
+  const missed = Math.max(0, 100 - j.total);
+  const blocks = parts.map(p => ({label: p.name, pts: p.w * p.v, of: p.w, col: p.col}))
+    .concat([{label: "Points missed", pts: missed, col: "#eceef2", fg: "#5b6575"}]);
+  for (const b of blocks) {
+    if (b.pts <= 0) continue;               // a part at zero draws nothing
+    const desc = b.label + ": " + b.pts.toFixed(1) + (b.of ? " of " + b.of : "") + " points";
+    const blk = el("div", {cls: "blk", tabindex: 0, "aria-label": desc,
+      style: "flex:" + b.pts + " 1 0;background:" + b.col + ";color:" + (b.fg || ink(b.col))},
+      b.pts >= 7 ? el("span", {text: b.pts.toFixed(1)}) : null);
+    blk.addEventListener("pointermove", e => showTip(e.clientX, e.clientY, [[b.pts.toFixed(1) + " points", b.label]]));
+    blk.addEventListener("pointerleave", hideTip);
+    seg.append(blk);
+    legend.append(el("span", {}, el("i", {cls: "sw", style: "background:" + b.col}), b.label +
+      (b.of ? " (out of " + b.of + ")" : "")));
+  }
+  for (const p of parts) tiles.append(el("div", {cls: "kpi part"},
+    el("div", {cls: "top2"}, el("i", {cls: "sw", style: "background:" + p.col}), p.name),
+    el("div", {cls: "v", text: pct(p.v)}), el("div", {cls: "l", text: p.what}),
+    el("div", {cls: "pts"}, "× " + p.w + " = ", el("b", {text: (p.w * p.v).toFixed(1)}), " points")));
+  const fam = clear($("fam"));
+  $("fam-card").hidden = !j.families.length;
+  for (const h of ["Attack family", "Size", "Members caught", "Rings recovered"]) fam.append(el("div", {cls: "mh", text: h}));
+  for (const f of j.families) {
+    fam.append(el("div", {cls: "fname"}, el("div", {}, el("b", {text: human(f.family)}), el("span", {text: f.family}))));
+    fam.append(el("div", {cls: "small muted", text: f.rings + " rings · " + f.members + " applications"}));
+    fam.append(meterCell(f.recall), meterCell(f.ring_recall));
+  }
+}
 async function runEvaluate() {
-  $("eval-info").hidden = true; busy($("eval-msg"), "Scoring against the answer key…");
+  if (!state.detect) return;
   try {
     const j = await api("GET", "/api/evaluate");
-    clear($("eval-msg")); $("eval-info").hidden = false;
-    clear($("eval-stats")).append(stat(j.total.toFixed(1) + " / 100", "official score", true),
-      stat(pct(j.parts.recall_at_2pct_fpr), "recall at 2% false positives (× 50)"),
-      stat(pct(j.parts.ring_precision), "ring precision (× 25)"), stat(pct(j.parts.ring_recall), "ring recall (× 25)"));
-    $("eval-fam-wrap").hidden = !j.families.length;
-    table($("eval-table"), ["Attack family", "Rings", "Members", "Recall at 2% FP", "Ring recall"],
-      j.families.map(f => [f.family, f.rings, f.members, pct(f.recall), pct(f.ring_recall)]), [0, 1, 1, 1, 1]);
-  } catch (e) { showError($("eval-msg"), e.message); }
+    clear($("eval-msg")); state.eval = j; refreshSteps(); renderEval(j);
+  } catch (err) { $("eval-info").hidden = true; msg($("eval-msg"), "info", err.message); }
 }
 
-// pick up where the server is, if the page is reloaded
+// ---- start: icons, then pick up where the server is (the page may have been reloaded)
+for (const e of document.querySelectorAll("[data-icon]")) e.prepend(icon(e.dataset.icon, +e.dataset.size || 16));
 api("GET", "/api/state").then(j => {
-  state.maxBytes = j.max_bytes;
+  state.maxBytes = j.max_bytes || state.maxBytes;
+  $("max-mb").textContent = Math.round(state.maxBytes / 1048576);
+  const s = j.sample || {}, facts = $("sample-facts");
+  if (s.rows) facts.append(el("span", {cls: "fact"}, el("b", {text: fmt(s.rows)}), " applications"),
+    el("span", {cls: "fact"}, el("b", {text: fmt(s.rings)}), " labelled rings"),
+    el("span", {cls: "fact"}, el("b", {text: fmt(s.families)}), " attack families"));
   if (j.data) showData(j.data);
-  if (j.detect) showDetect(j.detect);
-}).catch(() => {});
+  if (j.detect) showDetect(j.detect, false);
+  refreshSteps();
+}).catch(err => msg($("load-msg"), "err", err.message));
 </script>
 </body></html>
 """

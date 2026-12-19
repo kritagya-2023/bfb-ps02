@@ -98,5 +98,7 @@ fixture and the test set, and its score is exactly `eval/evaluate.py`'s (81.7, w
 files (empty, not UTF-8, missing columns, repeated or blank ids, non-numeric amounts, broken quoting, too many rows or
 bytes) are refused with a readable message and keep the data already loaded; an answer key must match the loaded
 applications; steps out of order are refused; the honest Nayak family (A00024) is found with its two relatives and no
-ring; and the real server on 127.0.0.1 serves an offline page, answers 413 to an oversize upload, 404 to unknown
-paths and 403 to requests for another host name.
+ring; the Detect screen's picture has one square per application in time order (or groups of applications in a big
+file) without losing a ring member; each ring card says exactly what the ring view says about that ring, in the same
+order; and the real server on 127.0.0.1 serves a page that loads nothing from the network and never writes file
+contents as HTML, answers 413 to an oversize upload, 404 to unknown paths and 403 to requests for another host name.

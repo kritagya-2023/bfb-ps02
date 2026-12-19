@@ -4,9 +4,11 @@ The app must add no fraud logic: its scores, ring ids and reasons must be exactl
 official checker's. It must refuse bad files with a message a person can act on, and answer only on localhost.
 """
 import csv
+import html
 import http.client
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -243,6 +245,59 @@ class SessionFlow(unittest.TestCase):
         self.assertIn('Test data only', page)   # answer key shown under each ring for the test set
 
 
+    def test_file_facts(self):
+        info = self.s.info()
+        rows = self.s.rows
+        self.assertEqual(info['phones'], len({r['device_id'].strip().lower() for r in rows if r['device_id'].strip()}))
+        self.assertEqual(info['accounts'], len({r['payout_account_hash'].strip().lower() for r in rows
+                                                if r['payout_account_hash'].strip()}))
+        self.assertEqual(info['pins'], len({r['pin_code'] for r in rows}))
+        self.assertEqual((info['first'], info['last']),
+                         (min(r['ts'] for r in rows)[:10], max(r['ts'] for r in rows)[:10]))
+
+    def test_squares_one_per_application_in_time_order(self):
+        sq = self.summary['squares']
+        self.assertEqual(sq['unit'], 1)
+        self.assertEqual(len(sq['ids']), 5000)
+        order = sorted(range(5000), key=lambda i: (app.parse_ts(self.s.rows[i]['ts']), i))
+        self.assertEqual(sq['ids'], [self.s.rows[i]['application_id'] for i in order])
+        self.assertEqual(sum(sq['n_ring']), self.summary['in_rings'])
+        by_id = {r['application_id']: x for r, x in zip(self.s.rows, self.s.res)}
+        for aid, ring, score in zip(sq['ids'], sq['rings'], sq['scores']):
+            self.assertEqual((ring, score), (by_id[aid][1], by_id[aid][0]))
+
+    def test_squares_group_a_big_file(self):
+        with mock.patch.object(app, 'MAX_SQUARES', 1000):
+            sq = self.s._squares()
+        self.assertEqual((sq['unit'], len(sq['ids'])), (5, 1000))
+        self.assertEqual(sum(sq['n_ring']), self.summary['in_rings'])     # no ring member lost or counted twice
+        self.assertTrue(all((n > 0) == bool(g) for n, g in zip(sq['n_ring'], sq['rings'])))
+
+    def test_ring_cards_say_what_the_ring_view_says(self):
+        cards = self.s.ring_cards(app.MAX_CARDS)
+        self.assertEqual(cards['total'], self.summary['rings'])
+        page = self.s.ring_view()
+        heads = re.findall(r'<section class="ring" id="([^"]+)">\s*<div class="top"><div><div class="rid">[^<]*</div>'
+                           r'<h2>(.*?)</h2>', page)
+        self.assertEqual(len(heads), cards['total'])
+        shown = cards['rings']
+        self.assertEqual([c['id'] for c in shown], [g for g, _ in heads][:len(shown)])     # same order
+        for c, (g, h) in zip(shown, heads):
+            self.assertEqual(c['headline'], html.unescape(h))
+            idx = [i for i, x in enumerate(self.s.res) if x[1] == c['id']]
+            self.assertEqual(c['size'], len(idx))
+            self.assertEqual(c['score'], max(self.s.res[i][0] for i in idx))
+            self.assertAlmostEqual(c['amount'], sum(float(self.s.rows[i]['amount'] or 0) for i in idx))
+        self.assertEqual(len(self.s.ring_cards(4)['rings']), 4)
+        self.assertEqual(self.s.ring_cards(-1)['rings'], [])
+
+    def test_lookup_names_what_is_shared(self):
+        m = self.s.lookup('A00024')['match']
+        for o in m['linked']:
+            self.assertEqual(o['kind'], 'device_id')
+            self.assertEqual(o['value'], m['row']['device_id'])
+
+
 class OrderRules(unittest.TestCase):
     def test_steps_need_their_inputs(self):
         s = app.Session()
@@ -275,6 +330,9 @@ class OrderRules(unittest.TestCase):
         self.assertIsNone(s.res)
         self.assertIsNone(s.labels)
         self.assertIsNone(s.ring_view())
+        self.assertIsNone(s.squares)
+        with self.assertRaises(app.DataError):
+            s.ring_cards()
 
 
 class Server(unittest.TestCase):
@@ -304,14 +362,22 @@ class Server(unittest.TestCase):
         self.assertEqual(code, 200)
         for screen in ('s-load', 's-detect', 's-explore', 's-evaluate'):
             self.assertIn('id="%s"' % screen, page)
-        self.assertNotIn('http://', page)        # nothing fetched from the network
-        self.assertNotIn('https://', page)
+        # nothing is fetched from the network: no link, script, image, font or fetch to an http(s) address
+        # (the SVG namespace string is a name, not an address the browser loads)
+        self.assertEqual(re.findall(r'(?:src|href|action)\s*=\s*["\']?\s*https?:', page), [])
+        self.assertEqual(re.findall(r'url\(\s*["\']?\s*https?:|@import|fetch\(\s*["\']https?:', page), [])
+        self.assertEqual(set(re.findall(r'https?://[^\s"\'<>)]+', page)), {'http://www.w3.org/2000/svg'})
         self.assertNotIn('innerHTML', page)      # file contents only ever reach the page as text
+        self.assertNotIn('outerHTML', page)
+        self.assertNotIn('insertAdjacentHTML', page)
+        self.assertNotIn('document.write', page)
 
     def test_full_flow(self):
-        self.assertEqual(self.req('GET', '/api/state'), (200, {'data': None, 'detect': None,
-                                                               'max_bytes': app.MAX_BYTES, 'max_rows': app.MAX_ROWS}))
+        self.assertEqual(self.req('GET', '/api/state'), (200, {
+            'data': None, 'detect': None, 'max_bytes': app.MAX_BYTES, 'max_rows': app.MAX_ROWS,
+            'sample': {'rows': 5000, 'rings': 40, 'families': 8}}))
         self.assertEqual(self.req('POST', '/api/detect')[0], 400)
+        self.assertEqual(self.req('GET', '/api/rings')[0], 400)
         code, j = self.req('POST', '/api/load-sample')
         self.assertEqual((code, j['data']['rows']), (200, 5000))
         code, d = self.req('POST', '/api/detect')
@@ -325,6 +391,10 @@ class Server(unittest.TestCase):
         self.assertEqual((code, j['match']['row']['name']), (200, 'Ramesh Nayak'))
         code, j = self.req('GET', '/api/evaluate')
         self.assertEqual((code, round(j['total'], 1)), (200, 81.7))
+        code, j = self.req('GET', '/api/rings?limit=3')
+        self.assertEqual((code, len(j['rings']), j['total']), (200, 3, d['rings']))
+        self.assertEqual(self.req('GET', '/api/rings?limit=abc')[0], 400)
+        self.assertEqual(len(self.req('GET', '/api/rings?limit=100000')[1]['rings']), min(d['rings'], app.MAX_CARDS))
         code, j = self.req('GET', '/api/state')
         self.assertTrue(j['data']['detected'])
         self.assertEqual(j['detect']['rings'], d['rings'])
