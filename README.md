@@ -108,6 +108,17 @@ python run.py --input applications.csv --output scores.csv
 python run.py --input applications.csv --output scores.csv --explain reasons.csv   # plain-language reasons per row
 ```
 
+Or use the analyst app, a page in your browser that runs on your own computer (standard library only, no
+internet needed, nothing leaves the laptop):
+
+```bash
+python app.py                            # opens http://127.0.0.1:8000: Load → Detect → Explore → Evaluate
+```
+
+It calls the same detector as `run.py` and adds no fraud logic of its own: load a CSV (or click "Use our test
+data"), run the detector, browse the rings or look up one application, and score the run against an answer key.
+`run.py` is unchanged and is still the entry point the organisers score.
+
 Check the package exactly as the organisers will:
 
 ```bash
@@ -164,6 +175,7 @@ Run the tests: `python -m unittest discover tests -v` (see `tests/README.md`).
 | Path | What it is |
 | --- | --- |
 | `run.py` | Entry point: scores a CSV of applications, optionally with reasons (`--explain`). |
+| `app.py` | Local analyst app in the browser (load, detect, explore rings and look up an application, evaluate) over the same detector. |
 | `detector/core.py` | The frozen detector: entity resolution, union-find linking, scoring rules, ring ids. |
 | `gen/generate.py` | The synthetic generator. Profile `default` has honest look-alikes plus five attack families; profile `foreign` makes data under deliberately different assumptions, to measure how well the detector generalises (`eval/experiments/foreign_profile_results.md`). `--add-families household_cells` adds rings disguised as several households, plus honest look-alike families, to either profile (`eval/experiments/task9_household_family_results.md`). Three families designed after the freeze from public Indian fraud reports (`id_pack_mules`, `kyc_rental_agent`, `sim_swap_takeover`) can be added the same way (`eval/experiments/postfreeze_families_results.md`). Every assumption and its public source: `report/assumptions.md`. |
 | `testcases/` | Our submitted test set: the five default families plus the three post-freeze families (command in `testcases/README.md`). |

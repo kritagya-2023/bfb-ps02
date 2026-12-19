@@ -1,0 +1,379 @@
+"""Tests of app.py, the local analyst web app.
+
+The app must add no fraud logic: its scores, ring ids and reasons must be exactly run.py's, and its metric exactly the
+official checker's. It must refuse bad files with a message a person can act on, and answer only on localhost.
+"""
+import csv
+import http.client
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import app  # noqa: E402
+
+FIX = os.path.join(ROOT, 'tests', 'fixtures')
+TINY = os.path.join(FIX, 'tiny_applications.csv')
+TINY_LABELS = os.path.join(FIX, 'tiny_labels.csv')
+HEADER = ','.join(app.COLUMNS)
+GOOD = 'A1,2026-09-01T10:00:00,Asha Rao,1990-01-01,560001,d1,s1,p1,SBIN0001234,5000,android'
+
+
+def raw(path):
+    with open(path, 'rb') as f:
+        return f.read()
+
+
+def csv_bytes(*lines):
+    return ('\n'.join(lines) + '\n').encode('utf-8')
+
+
+def run_py(inp):
+    with tempfile.TemporaryDirectory() as d:
+        out = os.path.join(d, 'scores.csv')
+        exp = os.path.join(d, 'explain.csv')
+        subprocess.run([sys.executable, os.path.join(ROOT, 'run.py'), '--input', inp, '--output', out,
+                        '--explain', exp], check=True, timeout=120)
+        with open(exp, encoding='utf-8', newline='') as f:
+            return list(csv.DictReader(f))
+
+
+class ParseApplications(unittest.TestCase):
+    def test_fixture_loads(self):
+        rows = app.parse_applications(raw(TINY))
+        self.assertEqual(len(rows), 20)
+        self.assertEqual(list(rows[0]), app.COLUMNS)
+
+    def test_bom_and_extra_columns(self):
+        rows = app.parse_applications(b'\xef\xbb\xbf' + csv_bytes(HEADER + ',note', GOOD + ',hello'))
+        self.assertEqual(rows[0]['application_id'], 'A1')
+        self.assertNotIn('note', rows[0])
+
+    def test_values_are_not_changed(self):          # the detector must see what run.py would see
+        rows = app.parse_applications(csv_bytes(HEADER, GOOD.replace('Asha Rao', ' Asha  Rao ')))
+        self.assertEqual(rows[0]['name'], ' Asha  Rao ')
+
+    def assertRefused(self, data, *words):
+        with self.assertRaises(app.DataError) as cm:
+            app.parse_applications(data)
+        for w in words:
+            self.assertIn(w, str(cm.exception))
+
+    def test_empty(self):
+        self.assertRefused(b'', 'empty')
+        self.assertRefused(b'  \n\n', 'empty')
+
+    def test_header_only(self):
+        self.assertRefused(csv_bytes(HEADER), 'no rows')
+
+    def test_missing_columns(self):
+        self.assertRefused(csv_bytes('application_id,name', 'A1,Asha'), 'missing', 'sim_hash', 'payout_account_hash')
+
+    def test_not_utf8(self):
+        self.assertRefused(csv_bytes(HEADER, GOOD).replace(b'Asha', b'\xff\xfe\xfa'), 'UTF-8')
+
+    def test_binary_file(self):
+        self.assertRefused(b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR', 'UTF-8')
+
+    def test_duplicate_and_blank_ids(self):
+        self.assertRefused(csv_bytes(HEADER, GOOD, GOOD), 'A1', 'more than once', 'line 3')
+        self.assertRefused(csv_bytes(HEADER, GOOD, ',' + GOOD.split(',', 1)[1]), 'Line 3', 'no application_id')
+
+    def test_bad_amount(self):
+        for amt in ('five', 'nan', 'inf', '  '):
+            self.assertRefused(csv_bytes(HEADER, GOOD.replace(',5000,', ',%s,' % amt)), 'amount', 'not a number')
+
+    def test_blank_amount_is_allowed(self):          # run.py treats a blank amount as 0
+        self.assertEqual(len(app.parse_applications(csv_bytes(HEADER, GOOD.replace(',5000,', ',,')))), 1)
+
+    def test_short_row_becomes_blanks(self):
+        rows = app.parse_applications(csv_bytes(HEADER, 'A1,2026-09-01T10:00:00,Asha Rao'))
+        self.assertEqual(rows[0]['device_id'], '')
+        self.assertEqual(rows[0]['channel'], '')
+
+    def test_broken_csv(self):
+        # a quote that is never closed swallows the rest of the file into one huge field
+        self.assertRefused(csv_bytes(HEADER, GOOD, 'A2,"' + 'x' * 200000), 'not a valid CSV')
+
+    def test_too_many_rows(self):
+        with mock.patch.object(app, 'MAX_ROWS', 3):
+            self.assertRefused(csv_bytes(HEADER, *[GOOD.replace('A1', 'A%d' % i) for i in range(4)]),
+                               'more than 3 rows')
+            self.assertEqual(len(app.parse_applications(csv_bytes(HEADER, *[GOOD.replace('A1', 'A%d' % i)
+                                                                            for i in range(3)]))), 3)
+
+    def test_too_many_bytes(self):
+        with mock.patch.object(app, 'MAX_BYTES', 100):
+            self.assertRefused(csv_bytes(HEADER, GOOD), 'limit')
+
+
+class ParseLabels(unittest.TestCase):
+    ids = {'A1', 'A2'}
+
+    def test_good(self):
+        self.assertEqual(app.parse_labels(csv_bytes('application_id,ring_id', 'A1,R1', 'A2,R1'), self.ids),
+                         {'A1': 'R1', 'A2': 'R1'})
+
+    def test_refused(self):
+        cases = [
+            (csv_bytes('id,ring', 'A1,R1'), 'columns'),
+            (csv_bytes('application_id,ring_id', 'A9,R1'), 'A9'),
+            (csv_bytes('application_id,ring_id', 'A1,R1', 'A1,R2'), 'twice'),
+            (csv_bytes('application_id,ring_id', 'A1,'), 'empty'),
+            (csv_bytes('application_id,ring_id'), 'no rows'),
+        ]
+        for data, word in cases:
+            with self.subTest(word=word), self.assertRaises(app.DataError) as cm:
+                app.parse_labels(data, self.ids)
+            self.assertIn(word, str(cm.exception))
+
+
+class SameAsRunPy(unittest.TestCase):
+    """The app is a window on the detector: every score, ring id and reason must be run.py's."""
+
+    def check(self, path):
+        s = app.Session()
+        s.load('x', app.parse_applications(raw(path)))
+        s.run_detect()
+        want = run_py(path)
+        self.assertEqual(len(want), len(s.res))
+        for r, w, (score, ring, why) in zip(s.rows, want, s.res):
+            self.assertEqual(r['application_id'], w['application_id'])
+            self.assertEqual('%.6f' % score, w['fraud_score'])
+            self.assertEqual(ring, w['ring_id'])
+            self.assertEqual(why, w['reasons'])
+
+    def test_fixture(self):
+        self.check(TINY)
+
+    def test_test_set(self):
+        self.check(app.SAMPLE['applications'])
+
+    def test_detect_does_not_change_loaded_rows(self):
+        s = app.Session()
+        s.load('x', app.parse_applications(raw(TINY)))
+        before = [dict(r) for r in s.rows]
+        s.run_detect()
+        self.assertEqual(s.rows, before)
+
+
+class SessionFlow(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.s = app.Session()
+        cls.s.load_sample()
+        cls.summary = cls.s.run_detect()
+
+    def test_sample_loaded(self):
+        info = self.s.info()
+        self.assertEqual(info['rows'], 5000)
+        self.assertEqual(info['labels'], 287)
+        self.assertEqual(len(info['sample']), 5)
+
+    def test_summary(self):
+        d = self.summary
+        self.assertEqual(d['scored'], 5000)
+        self.assertEqual(d['rings'], len({g for _, g, _ in self.s.res if g}))
+        self.assertGreater(d['rings'], 0)
+        self.assertLessEqual(len(d['top']), 10)
+        scores = [t['score'] for t in d['top']]
+        self.assertEqual(scores, sorted(scores, reverse=True))
+
+    def test_evaluate_matches_official_evaluation(self):
+        sys.path.insert(0, os.path.join(ROOT, 'eval'))
+        import evaluate
+        total, parts, table = evaluate.evaluate(os.path.join(ROOT, 'testcases'), quiet=True)
+        got = self.s.evaluate()
+        self.assertAlmostEqual(got['total'], total, places=9)
+        self.assertEqual(got['parts'], parts)
+        self.assertEqual(round(got['total'], 1), 81.7)
+        # same per-family table as evaluate.py when it is given the test set's families file
+        rings = {}
+        for aid, g in self.s.labels.items():
+            rings.setdefault(g, set()).add(aid)
+        pred = [{'application_id': r['application_id'], 'fraud_score': sc, 'ring_id': g}
+                for r, (sc, g, _) in zip(self.s.rows, self.s.res)]
+        want = evaluate.family_table(rings, self.s.families, pred)
+        self.assertEqual([(f['family'], f['rings'], f['members'], f['recall'], f['ring_recall'])
+                          for f in got['families']], want)
+        self.assertEqual(len(got['families']), 8)
+
+    def test_honest_family_lookup(self):            # the Nayak family shares a phone and is not a ring
+        m = self.s.lookup('a00024')['match']
+        self.assertEqual(m['row']['name'], 'Babita Nayak')
+        self.assertEqual(m['ring'], '')
+        self.assertLess(m['score'], 0.5)
+        self.assertEqual(m['label'], '')
+        self.assertEqual({o['application_id'] for o in m['linked']}, {'A00459', 'A00595'})
+        self.assertTrue(all(o['shares'] == 'phone' and o['ring'] == '' for o in m['linked']))
+
+    def test_ring_member_lookup(self):
+        i = next(i for i, (_, g, _) in enumerate(self.s.res) if g)
+        aid, ring = self.s.rows[i]['application_id'], self.s.res[i][1]
+        m = self.s.lookup(aid)['match']
+        self.assertEqual(m['ring'], ring)
+        self.assertIn(aid, m['ring_members'])
+        self.assertEqual(len(m['ring_members']), sum(1 for _, g, _ in self.s.res if g == ring))
+        self.assertTrue(m['reasons'])
+
+    def test_name_search(self):
+        r = self.s.lookup('  NAYAK ')
+        self.assertNotIn('match', r)
+        self.assertTrue(all('nayak' in x['name'].lower() for x in r['matches']))
+        self.assertLessEqual(len(r['matches']), app.MAX_MATCHES)
+        self.assertGreaterEqual(r['total'], len(r['matches']))
+        self.assertEqual(self.s.lookup('Babita Nayak')['total'], 3)     # three different women of that name
+        self.assertEqual(self.s.lookup('zzzz-nobody')['matches'], [])
+
+    def test_empty_lookup_refused(self):
+        with self.assertRaises(app.DataError):
+            self.s.lookup('   ')
+
+    def test_ring_view_is_the_ring_view_tool(self):
+        page = self.s.ring_view()
+        self.assertIn('<!DOCTYPE html>', page)
+        for g in {g for _, g, _ in self.s.res if g}:
+            self.assertIn('<section class="ring" id="%s">' % g, page)
+        self.assertIn('Test data only', page)   # answer key shown under each ring for the test set
+
+
+class OrderRules(unittest.TestCase):
+    def test_steps_need_their_inputs(self):
+        s = app.Session()
+        for f in (s.run_detect, s.evaluate, lambda: s.lookup('A1'), lambda: s.set_labels({'A1': 'R1'})):
+            with self.assertRaises(app.DataError):
+                f()
+        s.load('x', app.parse_applications(raw(TINY)))
+        with self.assertRaises(app.DataError) as cm:
+            s.evaluate()
+        self.assertIn('detector first', str(cm.exception))
+        s.run_detect()
+        with self.assertRaises(app.DataError) as cm:
+            s.evaluate()
+        self.assertIn('answer key', str(cm.exception))
+        s.set_labels(app.parse_labels(raw(TINY_LABELS), {r['application_id'] for r in s.rows}))
+        self.assertIn('total', s.evaluate())
+        self.assertEqual(s.evaluate()['families'], [])     # no families file for an uploaded answer key
+
+    def test_lookup_before_detect_has_no_scores(self):
+        s = app.Session()
+        s.load('x', app.parse_applications(raw(TINY)))
+        m = s.lookup(s.rows[0]['application_id'])['match']
+        self.assertNotIn('score', m)
+
+    def test_new_file_forgets_old_results(self):
+        s = app.Session()
+        s.load_sample()
+        s.run_detect()
+        s.load('x', app.parse_applications(raw(TINY)))
+        self.assertIsNone(s.res)
+        self.assertIsNone(s.labels)
+        self.assertIsNone(s.ring_view())
+
+
+class Server(unittest.TestCase):
+    """The real HTTP server on a free port on 127.0.0.1."""
+
+    def setUp(self):
+        self.srv = app.make_server(port=0)
+        self.port = self.srv.server_address[1]
+        self.t = threading.Thread(target=self.srv.serve_forever, daemon=True)
+        self.t.start()
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+    def req(self, method, path, body=None, headers=None):
+        c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=60)
+        c.request(method, path, body=body, headers=headers or {})
+        r = c.getresponse()
+        data = r.read()
+        c.close()
+        ctype = r.getheader('Content-Type') or ''
+        return r.status, (json.loads(data) if ctype.startswith('application/json') else data.decode('utf-8'))
+
+    def test_page_is_offline_and_safe(self):
+        code, page = self.req('GET', '/')
+        self.assertEqual(code, 200)
+        for screen in ('s-load', 's-detect', 's-explore', 's-evaluate'):
+            self.assertIn('id="%s"' % screen, page)
+        self.assertNotIn('http://', page)        # nothing fetched from the network
+        self.assertNotIn('https://', page)
+        self.assertNotIn('innerHTML', page)      # file contents only ever reach the page as text
+
+    def test_full_flow(self):
+        self.assertEqual(self.req('GET', '/api/state'), (200, {'data': None, 'detect': None,
+                                                               'max_bytes': app.MAX_BYTES, 'max_rows': app.MAX_ROWS}))
+        self.assertEqual(self.req('POST', '/api/detect')[0], 400)
+        code, j = self.req('POST', '/api/load-sample')
+        self.assertEqual((code, j['data']['rows']), (200, 5000))
+        code, d = self.req('POST', '/api/detect')
+        self.assertEqual(code, 200)
+        self.assertEqual(d['scored'], 5000)
+        self.assertGreater(d['seconds'], 0)
+        code, page = self.req('GET', '/ringview')
+        self.assertEqual(code, 200)
+        self.assertIn('class="ring"', page)
+        code, j = self.req('GET', '/api/lookup?q=A00459')
+        self.assertEqual((code, j['match']['row']['name']), (200, 'Ramesh Nayak'))
+        code, j = self.req('GET', '/api/evaluate')
+        self.assertEqual((code, round(j['total'], 1)), (200, 81.7))
+        code, j = self.req('GET', '/api/state')
+        self.assertTrue(j['data']['detected'])
+        self.assertEqual(j['detect']['rings'], d['rings'])
+
+    def test_upload_applications_then_labels(self):
+        code, j = self.req('POST', '/api/upload?kind=applications&name=..%2F..%2Ftiny.csv', body=raw(TINY))
+        self.assertEqual((code, j['data']['rows'], j['data']['name']), (200, 20, 'tiny.csv'))
+        code, j = self.req('POST', '/api/upload?kind=labels', body=raw(TINY_LABELS))
+        self.assertEqual((code, j['data']['labels']), (200, 13))
+        self.assertEqual(self.req('POST', '/api/detect')[0], 200)
+        code, j = self.req('GET', '/api/evaluate')
+        self.assertEqual(code, 200)
+        self.assertGreater(j['total'], 0)
+
+    def test_bad_upload_is_explained_and_keeps_old_data(self):
+        self.req('POST', '/api/load-sample')
+        code, j = self.req('POST', '/api/upload?kind=applications&name=x.csv', body=b'hello,world\n1,2\n')
+        self.assertEqual(code, 400)
+        self.assertIn('missing column', j['error'])
+        self.assertIn('Its first line has: hello, world', j['error'])
+        self.assertEqual(self.req('GET', '/api/state')[1]['data']['rows'], 5000)
+        code, j = self.req('POST', '/api/upload?kind=nonsense', body=raw(TINY))
+        self.assertEqual(code, 400)
+
+    def test_labels_before_applications(self):
+        code, j = self.req('POST', '/api/upload?kind=labels', body=raw(TINY_LABELS))
+        self.assertEqual(code, 400)
+        self.assertIn('applications first', j['error'])
+
+    def test_oversize_refused_before_reading(self):
+        # claims a huge body but sends none: the server must answer 413 without waiting to read it
+        code, j = self.req('POST', '/api/upload?kind=applications', body=b'',
+                           headers={'Content-Length': str(app.MAX_BYTES + 1)})
+        self.assertEqual(code, 413)
+        self.assertIn('limit', j['error'])
+
+    def test_unknown_path_and_other_hosts(self):
+        self.assertEqual(self.req('GET', '/nope')[0], 404)
+        self.assertEqual(self.req('GET', '/', headers={'Host': 'evil.example:%d' % self.port})[0], 403)
+        self.assertEqual(self.req('GET', '/', headers={'Host': 'localhost:%d' % self.port})[0], 200)
+
+    def test_ring_view_before_detect(self):
+        code, page = self.req('GET', '/ringview')
+        self.assertEqual(code, 200)
+        self.assertIn('Run the detector', page)
+
+    def test_listens_on_localhost_only(self):
+        self.assertEqual(self.srv.server_address[0], '127.0.0.1')
+
+
+if __name__ == '__main__':
+    unittest.main()

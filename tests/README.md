@@ -92,3 +92,11 @@ fetches nothing from the network, writes the same bytes for the same input, and 
 external links, are under 60 KB, are rebuilt byte for byte by `tools/make_readme_anims.py`, and show what the frozen
 detector does on `testcases/`: the hero ring is a real flagged ring that matches one labelled ring exactly, the
 pipeline counts match the detector, and the scores match an independent run of `eval/evaluate.py`.
+
+`tests/test_app.py` (analyst app): the app's scores, ring ids and reasons are exactly `run.py --explain`'s on the
+fixture and the test set, and its score is exactly `eval/evaluate.py`'s (81.7, with the same per-family table); bad
+files (empty, not UTF-8, missing columns, repeated or blank ids, non-numeric amounts, broken quoting, too many rows or
+bytes) are refused with a readable message and keep the data already loaded; an answer key must match the loaded
+applications; steps out of order are refused; the honest Nayak family (A00024) is found with its two relatives and no
+ring; and the real server on 127.0.0.1 serves an offline page, answers 413 to an oversize upload, 404 to unknown
+paths and 403 to requests for another host name.
