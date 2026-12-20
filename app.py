@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""PS-02 analyst app: a small web page, served on this computer only, over the same detector that run.py uses.
+"""PS-02 analyst app: a small web page over the same detector that run.py uses.
 
     python app.py                 # opens http://127.0.0.1:8000 in your browser
     python app.py --port 8080 --no-browser
+    python app.py --public        # the hosted demo: every visitor gets their own session (see docs/DEPLOY.md)
 
 Four screens: Load (a CSV of applications, or our test data), Detect (score every application), Explore (the ring
 view plus a search box for one application) and Evaluate (the official metric, only when an answer key is loaded).
 
 This file has no fraud logic of its own. Scores, ring ids and reasons come from detector.core.detect, the ring view
-from tools/ring_view.py and the metric from tools/bfb_checker.py and eval/evaluate.py. Standard library only. The
-server listens on 127.0.0.1, so nothing is reachable from other computers and no data leaves this one. run.py is
-unchanged and is still what the organisers score.
+from tools/ring_view.py and the metric from tools/bfb_checker.py and eval/evaluate.py. Standard library only. By
+default the server listens on 127.0.0.1, so nothing is reachable from other computers and no data leaves this one.
+With --public it listens on every network address for a hosting service, with smaller upload limits, and keeps each
+visitor's data apart, in memory only. run.py is unchanged and is still what the organisers score.
 """
 import argparse
 import csv
@@ -19,11 +21,13 @@ import json
 import math
 import os
 import re
+import secrets
 import sys
 import threading
 import time
 import webbrowser
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -50,6 +54,12 @@ MAX_MATCHES = 20                 # search results shown for a name
 MAX_LINKED = 50                  # applications shown as sharing a phone, SIM or account
 MAX_SQUARES = 6000               # squares in the Detect screen's picture; above this, one square stands for several
 MAX_CARDS = 60                   # ring cards the page may ask for
+# --public (the hosted demo) runs on a small shared server: smaller files, and a session per visitor kept in memory
+HOSTED_MAX_BYTES = 2 * 1024 * 1024   # about 13,000 rows of this schema
+HOSTED_MAX_ROWS = 10_000
+MAX_SESSIONS = 15                # visitors kept at once; the one unused longest is dropped first
+SESSION_IDLE = 20 * 60           # seconds a visitor's data is kept after their last request
+COOKIE = 'ps02sid'
 _SAMPLE_FACTS = {}
 
 
@@ -163,11 +173,18 @@ def _day(ts):
 # ---------------------------------------------------------------------------------------------------- the session
 
 class Session:
-    """What the user has loaded and detected. One per server: the app is for one analyst on one laptop."""
+    """What one user has loaded and detected: the only one on a laptop, one per visitor when hosted.
 
-    def __init__(self):
+    `shared` (hosted only) is a SharedSample: the test set already loaded and scored on this server, which the
+    session reuses as it is instead of scoring it again for every visitor."""
+
+    def __init__(self, shared=None):
         self.lock = threading.Lock()
+        self.shared = shared
         self.clear()
+
+    def _shared(self):
+        return self.shared.get() if self.shared is not None else None
 
     def clear(self):
         self.name = None
@@ -206,6 +223,12 @@ class Session:
         }
 
     def load_sample(self):
+        t = self._shared()
+        if t is not None:                             # the same rows and indexes, shared read-only
+            self.clear()
+            for k in ('name', 'rows', 'labels', 'families', 'by_id', 'by_value', 'facts'):
+                setattr(self, k, getattr(t, k))
+            return
         with open(SAMPLE['applications'], 'rb') as f:
             rows = parse_applications(f.read())
         with open(SAMPLE['labels'], 'rb') as f:
@@ -239,6 +262,11 @@ class Session:
     def run_detect(self):
         if not self.rows:
             raise DataError('Load some applications first.')
+        t = self._shared()
+        if t is not None and self.rows is t.rows:       # the test set, already scored once on this server; seconds is
+            self.res, self.seconds, self.squares, self.cards = t.res, t.seconds, t.squares, t.cards   # how long it took
+            self.ring_html = t.ring_html if self.labels is t.labels else None
+            return self.detect_summary()
         t0 = time.perf_counter()
         res = detect([dict(r) for r in self.rows])            # copies: detect adds working columns to its rows
         self.seconds = time.perf_counter() - t0
@@ -372,12 +400,73 @@ class Session:
                              for f, n, m, rec, rr in table]}
 
 
+class SharedSample:
+    """The test set loaded and scored once per hosted server, then shared read-only by every visitor's session.
+    A small free server can take many seconds to score it, and the answer is the same for everyone. Sessions never
+    change what they share: every step replaces a session's attributes instead of changing them in place."""
+
+    def __init__(self):
+        self.ready = threading.Event()
+        self.session = None
+
+    def warm(self):
+        s = Session()
+        s.load_sample()
+        s.run_detect()
+        s.ring_cards()
+        s.ring_view()
+        self.session = s
+        self.ready.set()
+
+    def get(self):
+        return self.session if self.ready.is_set() else None
+
+
+class SessionStore:
+    """One Session per visitor (hosted mode), found by a random id in a cookie. Kept in memory only: at most
+    `limit` sessions, the one unused longest dropped first, and none kept `idle` seconds after its last use."""
+
+    def __init__(self, limit=MAX_SESSIONS, idle=SESSION_IDLE, shared=None):
+        self.limit, self.idle, self.shared = limit, idle, shared
+        self.lock = threading.Lock()
+        self.items = OrderedDict()                    # id -> [Session, last used], least recently used first
+
+    def get(self, sid, now=None):
+        """(id, session, new): the visitor's session, or a new one under a new id if theirs is unknown or gone."""
+        now = time.monotonic() if now is None else now
+        with self.lock:
+            for k in [k for k, (_, t) in self.items.items() if now - t > self.idle]:
+                del self.items[k]
+            if sid in self.items:
+                self.items.move_to_end(sid)
+                self.items[sid][1] = now
+                return sid, self.items[sid][0], False
+            sid = secrets.token_urlsafe(18)
+            s = Session(self.shared)
+            self.items[sid] = [s, now]
+            while len(self.items) > self.limit:
+                self.items.popitem(last=False)
+            return sid, s, True
+
+    def __len__(self):
+        return len(self.items)
+
+
+def use_hosted_limits():
+    """Smaller files for the hosted demo: the detector shares a small CPU with every visitor."""
+    global MAX_BYTES, MAX_ROWS
+    MAX_BYTES, MAX_ROWS = HOSTED_MAX_BYTES, HOSTED_MAX_ROWS
+
+
 # ---------------------------------------------------------------------------------------------------- the server
 
 class Handler(BaseHTTPRequestHandler):
-    session = None          # set by make_server
+    session = None          # set by make_server: the one session on a laptop
+    store = None            # or, hosted: a SessionStore with one session per visitor
     quiet = True
     server_version = 'PS02App/1.0'
+    ROUTES = {('GET', '/ringview'), ('GET', '/api/state'), ('GET', '/api/rings'), ('GET', '/api/lookup'),
+              ('GET', '/api/evaluate'), ('POST', '/api/load-sample'), ('POST', '/api/upload'), ('POST', '/api/detect')}
 
     def log_message(self, fmt, *args):
         if not self.quiet:
@@ -391,6 +480,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
+        if getattr(self, 'new_cookie', None):
+            self.send_header('Set-Cookie', self.new_cookie)
         self.end_headers()
         self.wfile.write(body)
 
@@ -402,15 +493,34 @@ class Handler(BaseHTTPRequestHandler):
         host = (self.headers.get('Host') or '').rsplit(':', 1)[0].strip('[]').lower()
         return host in ('127.0.0.1', 'localhost', '::1')
 
+    def _session(self):
+        """The laptop's one session, or (hosted) this visitor's, from the cookie; a new visitor gets a cookie."""
+        if self.store is None:
+            return self.session
+        try:
+            jar = SimpleCookie(self.headers.get('Cookie') or '')
+        except CookieError:
+            jar = SimpleCookie()
+        sid, s, new = self.store.get(jar[COOKIE].value if COOKIE in jar else None)
+        if new:
+            secure = '; Secure' if self.headers.get('X-Forwarded-Proto', '').lower() == 'https' else ''
+            self.new_cookie = '%s=%s; Path=/; HttpOnly; SameSite=Lax%s' % (COOKIE, sid, secure)
+        return s
+
     def _route(self, method):
-        if not self._local_host():
+        self.new_cookie = None
+        if self.store is None and not self._local_host():
             return self._json(403, {'error': 'This app only answers on localhost.'})
         url = urlparse(self.path)
         q = parse_qs(url.query)
-        s = self.session
         try:
             if method == 'GET' and url.path == '/':
                 return self._send(200, PAGE, 'text/html; charset=utf-8')
+            if method == 'GET' and url.path == '/healthz':          # for the hosting service's health check
+                return self._send(200, 'ok', 'text/plain; charset=utf-8')
+            if (method, url.path) not in self.ROUTES:
+                return self._json(404, {'error': 'Not found.'})
+            s = self._session()
             if method == 'GET' and url.path == '/ringview':
                 with s.lock:
                     page = s.ring_view()
@@ -419,7 +529,9 @@ class Handler(BaseHTTPRequestHandler):
             if method == 'GET' and url.path == '/api/state':
                 with s.lock:
                     return self._json(200, {'data': s.info() if s.rows else None, 'detect': s.detect_summary(),
-                                            'max_bytes': MAX_BYTES, 'max_rows': MAX_ROWS, 'sample': sample_facts()})
+                                            'max_bytes': MAX_BYTES, 'max_rows': MAX_ROWS, 'sample': sample_facts(),
+                                            'hosted': self.store is not None,
+                                            **({'keep_minutes': self.store.idle // 60} if self.store else {})})
             if method == 'GET' and url.path == '/api/rings':
                 try:
                     limit = int(q.get('limit', ['12'])[0])
@@ -454,7 +566,6 @@ class Handler(BaseHTTPRequestHandler):
                 self._body()
                 with s.lock:
                     return self._json(200, s.run_detect())
-            return self._json(404, {'error': 'Not found.'})
         except TooLarge as e:
             self.close_connection = True
             return self._json(413, {'error': str(e)})
@@ -484,31 +595,47 @@ class TooLarge(DataError):
     pass
 
 
-def make_server(host='127.0.0.1', port=8000, session=None, quiet=True):
-    """A server bound to host:port (port 0 picks a free one). Call serve_forever() on it."""
-    handler = type('BoundHandler', (Handler,), {'session': session or Session(), 'quiet': quiet})
+def make_server(host='127.0.0.1', port=8000, session=None, quiet=True, store=None):
+    """A server bound to host:port (port 0 picks a free one). Call serve_forever() on it. With a SessionStore
+    (hosted) every visitor gets their own session and any host name is answered; without one, the single
+    session is the laptop's and only localhost is answered."""
+    attrs = {'session': session or Session(), 'quiet': quiet}
+    if store is not None:
+        attrs.update(store=store, session=None, timeout=60)   # timeout: drop connections that stall mid-request
+    handler = type('BoundHandler', (Handler,), attrs)
     return ThreadingHTTPServer((host, port), handler)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description='PS-02 analyst app on http://127.0.0.1')
-    ap.add_argument('--port', type=int, default=8000)
+    ap.add_argument('--port', type=int, default=None, help='default 8000, or $PORT with --public')
     ap.add_argument('--no-browser', action='store_true', help='do not open the browser')
     ap.add_argument('--verbose', action='store_true', help='log every request')
+    ap.add_argument('--public', action='store_true',
+                    help='hosted demo: listen on every address, one session per visitor, smaller files')
     a = ap.parse_args(argv)
-    srv = None
-    for port in range(a.port, a.port + 20):          # step past a port that is already in use
-        try:
-            srv = make_server(port=port, quiet=not a.verbose)
-            break
-        except OSError:
-            continue
-    if srv is None:
-        sys.exit('No free port between %d and %d. Try --port with another number.' % (a.port, a.port + 19))
-    url = 'http://127.0.0.1:%d/' % srv.server_address[1]
-    print('PS-02 app running at %s  (press Ctrl+C to stop)' % url, flush=True)
-    if not a.no_browser:
-        threading.Timer(0.5, webbrowser.open, args=(url,)).start()
+    if a.public:
+        use_hosted_limits()
+        port = a.port if a.port is not None else int(os.environ.get('PORT') or 8000)
+        shared = SharedSample()
+        srv = make_server('0.0.0.0', port, quiet=not a.verbose, store=SessionStore(shared=shared))
+        threading.Thread(target=shared.warm, daemon=True).start()   # score the test set once, after the port opens
+        print('PS-02 app (hosted demo) listening on port %d' % port, flush=True)
+    else:
+        srv = None
+        first = a.port if a.port is not None else 8000
+        for port in range(first, first + 20):          # step past a port that is already in use
+            try:
+                srv = make_server(port=port, quiet=not a.verbose)
+                break
+            except OSError:
+                continue
+        if srv is None:
+            sys.exit('No free port between %d and %d. Try --port with another number.' % (first, first + 19))
+        url = 'http://127.0.0.1:%d/' % srv.server_address[1]
+        print('PS-02 app running at %s  (press Ctrl+C to stop)' % url, flush=True)
+        if not a.no_browser:
+            threading.Timer(0.5, webbrowser.open, args=(url,)).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -923,7 +1050,7 @@ padding-top:16px;padding-bottom:30px;border-top:1px solid var(--line)}
 <div><div class="eyebrow">Fraud-ring detection for instant loans</div><div class="name">One Person, Many Phones</div></div>
 </div>
 <div class="tchips">
-<span class="tchip"><span class="dot"></span>Offline · runs on this computer</span>
+<span class="tchip"><span class="dot"></span><span id="mode-text">Offline · runs on this computer</span></span>
 <span class="tchip">Team kpn_balance · PS-02</span>
 <button class="tchip tbtn" id="theme-btn" type="button"></button>
 </div>
@@ -944,8 +1071,8 @@ padding-top:16px;padding-bottom:30px;border-top:1px solid var(--line)}
 
 <section class="screen on" id="s-load">
 <div class="head"><div><h2>Load applications</h2>
-<p>Start with our test set, or bring your own CSV with the 11 PS-02 columns. Files are read on this computer and are
-never sent anywhere.</p></div></div>
+<p>Start with our test set, or bring your own CSV with the 11 PS-02 columns. <span id="privacy">Files are read on this
+computer and are never sent anywhere.</span></p></div></div>
 <div class="grid2">
 <div class="card feature">
 <div class="ibadge" data-icon="db" data-size="22"></div>
@@ -1058,7 +1185,7 @@ applications would be flagged. Rings recovered: the share of its rings that came
 
 </main>
 <footer class="wrap"><span>Team kpn_balance · PS-02 One Person, Many Phones</span>
-<span>Same detector as <code>run.py</code> · Python standard library only · nothing leaves this computer</span></footer>
+<span>Same detector as <code>run.py</code> · Python standard library only · <span id="foot-privacy">nothing leaves this computer</span></span></footer>
 <div id="tip" role="tooltip" hidden></div>
 
 <script>
@@ -1680,6 +1807,12 @@ drawBackdrop();
 for (const e of document.querySelectorAll("[data-icon]")) e.prepend(icon(e.dataset.icon, +e.dataset.size || 16));
 api("GET", "/api/state").then(j => {
   state.maxBytes = j.max_bytes || state.maxBytes;
+  if (j.hosted) {                       // the online demo: say where files go, and for how long
+    $("mode-text").textContent = "Online demo";
+    $("privacy").textContent = "Files you upload go to this demo's server, are kept in memory for your visit only, " +
+      "never saved, and dropped " + j.keep_minutes + " minutes after you stop using the page.";
+    $("foot-privacy").textContent = "uploads are never saved";
+  }
   $("max-mb").textContent = Math.round(state.maxBytes / 1048576);
   const s = j.sample || {}, facts = $("sample-facts");
   if (s.rows) facts.append(el("span", {cls: "fact"}, el("b", {text: fmt(s.rows)}), " applications"),

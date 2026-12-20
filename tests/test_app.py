@@ -453,7 +453,7 @@ class Server(unittest.TestCase):
     def test_full_flow(self):
         self.assertEqual(self.req('GET', '/api/state'), (200, {
             'data': None, 'detect': None, 'max_bytes': app.MAX_BYTES, 'max_rows': app.MAX_ROWS,
-            'sample': {'rows': 5000, 'rings': 40, 'families': 8}}))
+            'sample': {'rows': 5000, 'rings': 40, 'families': 8}, 'hosted': False}))
         self.assertEqual(self.req('POST', '/api/detect')[0], 400)
         self.assertEqual(self.req('GET', '/api/rings')[0], 400)
         code, j = self.req('POST', '/api/load-sample')
@@ -538,6 +538,193 @@ class Server(unittest.TestCase):
     def test_listens_on_localhost_only(self):
         self.assertEqual(self.srv.server_address[0], '127.0.0.1')
 
+
+
+class SharedSampleAndStore(unittest.TestCase):
+    """Hosted mode: the test set is scored once and shared; each visitor's session is their own."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.shared = app.SharedSample()
+        cls.shared.warm()
+        cls.plain = app.Session()
+        cls.plain.load_sample()
+        cls.plain.run_detect()
+
+    def visitor(self):
+        s = app.Session(self.shared)
+        s.load_sample()
+        s.run_detect()
+        return s
+
+    def test_shared_test_set_gives_the_same_answers(self):
+        s, p = self.visitor(), self.plain
+        t = self.shared.get()
+        self.assertIs(s.rows, t.rows)                  # shared, not loaded or scored again
+        self.assertIs(s.res, t.res)
+        self.assertEqual(s.res, p.res)
+        a, b = s.detect_summary(), p.detect_summary()
+        a.pop('seconds'), b.pop('seconds')
+        self.assertEqual(a, b)
+        self.assertEqual(s.ring_cards(60), p.ring_cards(60))
+        self.assertEqual(s.ring_view(), p.ring_view())
+        self.assertEqual(s.lookup('A00024'), p.lookup('A00024'))
+        self.assertEqual(s.evaluate(), p.evaluate())
+        self.assertEqual(s.info(), p.info())
+
+    def test_visitors_cannot_change_each_other(self):
+        a, b = self.visitor(), self.visitor()
+        t = self.shared.get()
+        view = t.ring_view()
+        b.load('x', app.parse_applications(raw(TINY)))
+        b.run_detect()
+        self.assertEqual(a.info()['rows'], 5000)
+        self.assertEqual(len(t.rows), 5000)
+        # a new answer key for one visitor redraws only their ring view
+        a.set_labels({'A00024': 'R1'})
+        self.assertIsNot(a.ring_view(), view)
+        self.assertIs(t.ring_view(), view)
+        self.assertEqual(self.visitor().ring_view(), view)
+
+    def test_before_warm_up_a_session_does_the_work_itself(self):
+        s = app.Session(app.SharedSample())            # not warmed yet
+        s.load_sample()
+        s.run_detect()
+        self.assertEqual(s.res, self.plain.res)
+
+    def test_store_keeps_visitors_apart(self):
+        st = app.SessionStore(limit=3, idle=100)
+        a, sa, new_a = st.get(None, now=0)
+        b, sb, new_b = st.get(None, now=1)
+        self.assertTrue(new_a and new_b)
+        self.assertNotEqual(a, b)
+        self.assertIsNot(sa, sb)
+        self.assertEqual(st.get(a, now=2)[:3], (a, sa, False))
+        c, sc, new = st.get('made-up-id', now=3)         # an unknown id gets a fresh session and id
+        self.assertTrue(new)
+        self.assertNotEqual(c, 'made-up-id')
+        self.assertGreaterEqual(len(a), 20)              # long random ids, not guessable
+        st.get(None, now=4)                              # a 4th visitor: b, unused longest, is dropped
+        self.assertEqual(len(st), 3)
+        self.assertFalse(st.get(a, now=5)[2])            # a was used more recently, so it is kept
+        self.assertTrue(st.get(b, now=6)[2])
+
+    def test_store_forgets_idle_visitors(self):
+        st = app.SessionStore(limit=10, idle=100)
+        a, _, _ = st.get(None, now=0)
+        self.assertFalse(st.get(a, now=99)[2])
+        self.assertTrue(st.get(a, now=300)[2])
+
+    def test_hosted_limits(self):
+        with mock.patch.object(app, 'MAX_BYTES', app.MAX_BYTES), mock.patch.object(app, 'MAX_ROWS', app.MAX_ROWS):
+            app.use_hosted_limits()
+            self.assertEqual((app.MAX_BYTES, app.MAX_ROWS), (app.HOSTED_MAX_BYTES, app.HOSTED_MAX_ROWS))
+            rows = [GOOD.replace('A1,', 'A%d,' % i, 1) for i in range(app.HOSTED_MAX_ROWS + 1)]
+            with self.assertRaises(app.DataError) as cm:
+                app.parse_applications(csv_bytes(HEADER, *rows))
+            self.assertIn('more than %d rows' % app.HOSTED_MAX_ROWS, str(cm.exception))
+        self.assertEqual(app.MAX_ROWS, 100_000)          # the laptop limits are back
+
+
+class HostedServer(unittest.TestCase):
+    """The real server in hosted mode, on a free port on 127.0.0.1."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.shared = app.SharedSample()
+        cls.shared.warm()
+
+    def setUp(self):
+        self.store = app.SessionStore(shared=self.shared)
+        self.srv = app.make_server(port=0, store=self.store)
+        self.port = self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+    def req(self, method, path, cookie=None, headers=None):
+        c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=60)
+        h = dict(headers or {})
+        if cookie:
+            h['Cookie'] = cookie
+        c.request(method, path, headers=h)
+        r = c.getresponse()
+        data = r.read()
+        c.close()
+        body = json.loads(data) if (r.getheader('Content-Type') or '').startswith('application/json') else data.decode()
+        return r.status, body, r.getheader('Set-Cookie')
+
+    def visitor(self):
+        code, j, set_cookie = self.req('GET', '/api/state')
+        self.assertEqual(code, 200)
+        self.assertRegex(set_cookie, r'^ps02sid=[\w-]{20,}; Path=/; HttpOnly; SameSite=Lax$')
+        return set_cookie.split(';')[0], j
+
+    def test_each_visitor_has_their_own_data(self):
+        a, j = self.visitor()
+        self.assertEqual((j['hosted'], j['keep_minutes'], j['data']), (True, 20, None))
+        b, _ = self.visitor()
+        self.assertNotEqual(a, b)
+        self.assertEqual(self.req('POST', '/api/load-sample', a)[0], 200)
+        code, d, again = self.req('POST', '/api/detect', a)
+        self.assertEqual((code, d['rings'], again), (200, 39, None))   # a known visitor gets no new cookie
+        self.assertEqual(round(self.req('GET', '/api/evaluate', a)[1]['total'], 1), 81.7)
+        self.assertEqual(self.req('GET', '/api/state', b)[1]['data'], None)
+        self.assertEqual(self.req('POST', '/api/detect', b)[0], 400)
+        self.assertIn('Run the detector', self.req('GET', '/ringview', b)[1])
+        self.assertIn('class="ring"', self.req('GET', '/ringview?theme=night', a)[1])
+
+    def test_any_host_name_is_answered(self):
+        code, page, _ = self.req('GET', '/', headers={'Host': 'ps02.onrender.com'})
+        self.assertEqual(code, 200)
+        self.assertIn('Online demo', page)
+
+    def test_health_check_and_unknown_paths_make_no_session(self):
+        self.assertEqual(self.req('GET', '/healthz')[:3], (200, 'ok', None))
+        self.assertEqual(self.req('GET', '/nope')[0], 404)
+        self.assertEqual(self.req('GET', '/')[2], None)
+        self.assertEqual(len(self.store), 0)
+
+    def test_cookie_marked_secure_behind_https_and_bad_cookies_ignored(self):
+        _, _, c = self.req('GET', '/api/state', headers={'X-Forwarded-Proto': 'https'})
+        self.assertTrue(c.endswith('; Secure'))
+        code, j, c = self.req('GET', '/api/state', cookie='ps02sid="unclosed; other=\x00')
+        self.assertEqual((code, j['data']), (200, None))
+        self.assertTrue(c.startswith('ps02sid='))
+
+
+class PublicCommand(unittest.TestCase):
+    """python app.py --public, as the hosting service starts it: port from $PORT, hosted limits."""
+
+    def test_public_mode_starts_on_port_from_environment(self):
+        import socket
+        import time
+        with socket.socket() as sk:
+            sk.bind(('127.0.0.1', 0))
+            port = sk.getsockname()[1]
+        env = dict(os.environ, PORT=str(port))
+        p = subprocess.Popen([sys.executable, os.path.join(ROOT, 'app.py'), '--public'], env=env, cwd=ROOT,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            j = None
+            for _ in range(100):
+                try:
+                    c = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+                    c.request('GET', '/api/state')
+                    j = json.loads(c.getresponse().read())
+                    c.close()
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            self.assertIsNotNone(j, 'the server did not start')
+            self.assertEqual((j['hosted'], j['max_bytes'], j['max_rows']),
+                             (True, app.HOSTED_MAX_BYTES, app.HOSTED_MAX_ROWS))
+        finally:
+            p.terminate()
+            out = p.communicate(timeout=10)[0]
+        self.assertIn('listening on port %d' % port, out)
 
 if __name__ == '__main__':
     unittest.main()

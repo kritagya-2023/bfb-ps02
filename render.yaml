@@ -1,0 +1,14 @@
+# Render Blueprint for the optional online demo of app.py (free plan). See docs/DEPLOY.md.
+# run.py, which the organisers score, does not use this file.
+services:
+  - type: web
+    name: ps02-one-person-many-phones
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt   # nothing to install: standard library only
+    startCommand: python app.py --public
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
