@@ -120,6 +120,11 @@ data"), run the detector, browse the rings or look up one application, and score
 The page opens in a dark "night" look; the button at the top right switches to a light one and remembers the choice.
 `run.py` is unchanged and is still the entry point the organisers score.
 
+The same app can run as a free online demo that opens on any phone or laptop (`python app.py --public`, one session
+per visitor, smaller upload limits). How to put it on Render's free plan: [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/kritagya-2023/bfb-ps02)
+
 Check the package exactly as the organisers will:
 
 ```bash
@@ -176,7 +181,8 @@ Run the tests: `python -m unittest discover tests -v` (see `tests/README.md`).
 | Path | What it is |
 | --- | --- |
 | `run.py` | Entry point: scores a CSV of applications, optionally with reasons (`--explain`). |
-| `app.py` | Local analyst app in the browser (load, detect, explore rings and look up an application, evaluate) over the same detector. |
+| `app.py` | Local analyst app in the browser (load, detect, explore rings and look up an application, evaluate) over the same detector. `--public` runs it as an online demo. |
+| `render.yaml`, `docs/DEPLOY.md` | The optional free online demo of `app.py` on Render, and how to set it up. |
 | `detector/core.py` | The frozen detector: entity resolution, union-find linking, scoring rules, ring ids. |
 | `gen/generate.py` | The synthetic generator. Profile `default` has honest look-alikes plus five attack families; profile `foreign` makes data under deliberately different assumptions, to measure how well the detector generalises (`eval/experiments/foreign_profile_results.md`). `--add-families household_cells` adds rings disguised as several households, plus honest look-alike families, to either profile (`eval/experiments/task9_household_family_results.md`). Three families designed after the freeze from public Indian fraud reports (`id_pack_mules`, `kyc_rental_agent`, `sim_swap_takeover`) can be added the same way (`eval/experiments/postfreeze_families_results.md`). Every assumption and its public source: `report/assumptions.md`. |
 | `testcases/` | Our submitted test set: the five default families plus the three post-freeze families (command in `testcases/README.md`). |
@@ -197,6 +203,7 @@ is linked in `report/assumptions.md`.
 | Python 3.11 standard library | everything in `run.py`, `gen/`, `eval/`, `tools/` | https://www.python.org | PSF License |
 | Organisers' checker and baseline (starter kit v0.9) | `tools/bfb_checker.py`, `tools/baseline_run.py`, unchanged, for testing only | https://buildforbillions.truebalance.net | starter-kit terms |
 | Claude Code (Anthropic, Claude Opus 5.5) | AI coding assistant (see below) | https://claude.com/claude-code | Anthropic commercial terms |
+| Render (free web service) | hosting the optional online demo of `app.py`, and its Deploy button image, only | https://render.com | Render terms of service |
 | pandoc | building `report/memo.pdf` only | https://pandoc.org | GPL-2.0-or-later |
 | Chromium | printing `report/memo.pdf` and `report/deck.pdf` only | https://www.chromium.org | BSD-3-Clause |
 | shields.io | the static badges at the top of this README only | https://shields.io | CC0-1.0 |
