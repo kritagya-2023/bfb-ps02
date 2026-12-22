@@ -11,6 +11,9 @@ Problem statement PS-02 · True Balance Build for Billions AI Hackathon · Team 
 ![5,000 applications in 0.3 s](https://img.shields.io/badge/5%2C000%20applications-0.3%20s-1f5fbf)
 ![Detector frozen at 73a9190](https://img.shields.io/badge/detector-frozen%20at%2073a9190-b3261e)
 
+**[Try the live demo](https://ps02-one-person-many-phones.onrender.com/)**: click *Use our test data*, *Go to Detect*, then *Run detector*.<br>
+It is on a free server, so the first load can take about a minute.
+
 <img src="docs/anim/ring_forming.svg" width="100%" alt="Animation of a real ring from our test set: six applications by six different people appear in time order, three shared phones, two shared SIMs and two shared bank accounts link them in a chain, and the detector flags them as one ring with risk 99%.">
 
 </div>
@@ -120,8 +123,9 @@ data"), run the detector, browse the rings or look up one application, and score
 The page opens in a dark "night" look; the button at the top right switches to a light one and remembers the choice.
 `run.py` is unchanged and is still the entry point the organisers score.
 
-The same app can run as a free online demo that opens on any phone or laptop (`python app.py --public`, one session
-per visitor, smaller upload limits). How to put it on Render's free plan: [`docs/DEPLOY.md`](docs/DEPLOY.md).
+The same app is live at <https://ps02-one-person-many-phones.onrender.com/> and opens on any phone or laptop
+(`python app.py --public`, one session per visitor, smaller upload limits). To put your own copy on Render's free
+plan, see [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/kritagya-2023/bfb-ps02)
 
