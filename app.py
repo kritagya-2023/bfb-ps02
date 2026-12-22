@@ -1359,7 +1359,7 @@ function show(name, keepScroll) {
 function kpi(v, l) { return el("div", {cls: "kpi"}, el("div", {cls: "v", text: v}), el("div", {cls: "l", text: l})); }
 function resetDetect() {
   state.detect = null; state.eval = null; WF = null;
-  $("rings").src = "about:blank"; clear($("detect-msg")); clear($("lookup")); clear($("ring-cards"));
+  setRings("about:blank"); clear($("detect-msg")); clear($("lookup")); clear($("ring-cards"));
   $("detect-info").hidden = true; $("detect-empty").hidden = false;
   idle($("run-detect"), [icon("play", 18), "Run detector"]);
 }
@@ -1403,7 +1403,7 @@ async function uploadFile(f, kind) {
       state.eval = null;
       showData(j.data, "Answer key loaded: " + fmt(j.data.labels) + " ring members in " + fmt(j.data.label_rings) +
         " rings.", true);
-      if (state.detect) $("rings").src = ringSrc();
+      if (state.detect) setRings(ringSrc());
     } else showData(j.data, "Loaded " + f.name + ".");
   } catch (err) { msg($("load-msg"), "err", err.message); }
 }
@@ -1448,7 +1448,7 @@ function showDetect(d, animate) {
     link(sq.ids[i], () => lookupFrom(sq.ids[i])), sq.rings[i], pct(sq.scores[i], 0)]), ["", "mono", "num"]);
   requestAnimationFrame(() => drawWaffle(sq, animate));
   loadRingCards();
-  $("rings").src = ringSrc();
+  setRings(ringSrc());
 }
 
 // the picture of every application: drawn on a canvas, one square each
@@ -1549,7 +1549,7 @@ $("see-all").addEventListener("click", () => { show("explore"); $("rings").scrol
 function openRing(id) {
   show("explore", true);
   const f = $("rings");
-  try { f.contentWindow.location.hash = id; } catch (e) { f.src = ringSrc(id); }
+  try { f.contentWindow.location.hash = id; } catch (e) { setRings(ringSrc(id)); }
   f.scrollIntoView({behavior: RM ? "auto" : "smooth"});
 }
 function lookupFrom(id) { show("explore"); doLookup(id); }
@@ -1739,6 +1739,8 @@ async function runEvaluate() {
 }
 
 // ---- theme and background
+// replace(), not .src: setting .src adds a browser history step, so pressing Back would blank the ring view
+function setRings(url) { $("rings").contentWindow.location.replace(url); }
 function ringSrc(hash) {
   return "/ringview?theme=" + theme() + "&t=" + Date.now() + (hash ? "#" + encodeURIComponent(hash) : "");
 }
@@ -1753,7 +1755,7 @@ function setTheme(t, save) {
   if (state.detect) {
     let hash = "";
     try { hash = $("rings").contentWindow.location.hash.slice(1); } catch (e) { /* not loaded yet */ }
-    $("rings").src = ringSrc(decodeURIComponent(hash));
+    setRings(ringSrc(decodeURIComponent(hash)));
     if ($("s-detect").classList.contains("on")) drawWaffle(state.detect.squares, false);
   }
 }

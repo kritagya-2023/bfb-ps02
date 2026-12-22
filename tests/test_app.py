@@ -435,6 +435,11 @@ class Server(unittest.TestCase):
         ctype = r.getheader('Content-Type') or ''
         return r.status, (json.loads(data) if ctype.startswith('application/json') else data.decode('utf-8'))
 
+    def test_ring_view_adds_no_history_step(self):     # else the browser's Back button leaves a blank ring view
+        p = app.PAGE
+        self.assertIn('$("rings").contentWindow.location.replace(url)', p)
+        self.assertNotRegex(p, r'\.src\s*=[^=]')
+
     def test_page_is_offline_and_safe(self):
         code, page = self.req('GET', '/')
         self.assertEqual(code, 200)
