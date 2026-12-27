@@ -413,6 +413,49 @@ class Looks(unittest.TestCase):
         self.assertIn('"/ringview?theme=" + theme()', p)                          # the ring view follows the look
 
 
+class Wording(unittest.TestCase):
+    """The page talks to a visitor, and what it says about our test set and the file format is true."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.s = app.Session()
+        cls.s.load_sample()
+        cls.s.run_detect()
+        cls.body = re.sub(r'<[^>]+>', ' ', app.PAGE[app.PAGE.index('<body>'):app.PAGE.index('"use strict"')])
+
+    def test_no_implementation_details_on_the_page(self):
+        for w in ('run.py', 'ring_view.py', 'standard library', 'testcases/', 'Jaccard'):
+            self.assertNotIn(w, self.body)
+
+    def test_buttons_named_in_the_video_script_are_still_there(self):
+        for w in ('Use our test data', 'Go to Detect', 'Run detector', 'rings found', 'Where the rings are', 'Look up',
+                  'All flagged rings', 'Open full screen', 'First rows', 'By attack family'):
+            self.assertIn(w, self.body)
+
+    def test_test_set_numbers(self):
+        f = app.sample_facts()
+        self.assertIn('id="n-apps">%s<' % format(f['rows'], ','), app.PAGE)
+        self.assertIn('id="n-rings">%d<' % f['rings'], app.PAGE)
+
+    def test_file_help_lists_exactly_the_columns_the_app_needs(self):
+        block = app.PAGE[app.PAGE.index('const FIELDS = {'):app.PAGE.index('const field =')]
+        self.assertEqual(re.findall(r'(\w+): \["', block), app.COLUMNS)
+
+    def test_load_picture_is_a_real_ring_of_one_person_with_six_phones(self):
+        idx = [i for i, x in enumerate(self.s.res) if x[1] == 'G00483']
+        rows = [self.s.rows[i] for i in idx]
+        names = json.loads(re.search(r'const ART = (\[.*?\]);', app.PAGE).group(1))
+        self.assertEqual(sorted(names), sorted(r['name'] for r in rows))
+        self.assertEqual((len(rows), len({r['device_id'] for r in rows})), (6, 6))
+        self.assertEqual(len({r['dob'] for r in rows}), 1)
+        self.assertEqual(len({self.s.labels.get(r['application_id']) for r in rows}), 1)    # one labelled ring
+        card = next(c for c in self.s.ring_cards(app.MAX_CARDS)['rings'] if c['id'] == 'G00483')
+        self.assertEqual(card['people'], 1)
+
+    def test_everyone_flagged_has_a_reason(self):
+        self.assertTrue(all(why for _, ring, why in self.s.res if ring))
+
+
 class Server(unittest.TestCase):
     """The real HTTP server on a free port on 127.0.0.1."""
 

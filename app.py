@@ -235,7 +235,7 @@ class Session:
             labels = parse_labels(f.read(), {r['application_id'] for r in rows})
         with open(SAMPLE['families'], 'rb') as f:
             fams = parse_families(f.read())
-        self.load('testcases/applications.csv (our test set)', rows, labels, fams)
+        self.load('Our test set', rows, labels, fams)
 
     def set_labels(self, labels, families=None):
         if not self.rows:
@@ -386,8 +386,8 @@ class Session:
         if self.res is None:
             raise DataError('Run the detector first.')
         if not self.labels:
-            raise DataError('Evaluation needs an answer key (labels.csv). Load one on the Load screen, or use our '
-                            'test data.')
+            raise DataError('Nothing to mark against yet. Add an answer key on the Load screen, or use our test '
+                            'data.')
         rings = defaultdict(set)
         for aid, g in self.labels.items():
             rings[g].add(aid)
@@ -649,7 +649,7 @@ def main(argv=None):
 # textContent, never as HTML, so a name like <script> shows as text.
 
 EMPTY_RING_VIEW = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font:15px system-ui,sans-serif;
-color:#5b6575;margin:40px}</style></head><body>Run the detector to see the rings here.</body></html>"""
+color:#5b6575;margin:40px}</style></head><body>Nothing here yet. Run the detector and the rings will show up.</body></html>"""
 
 # The ring view comes from tools/ring_view.py unchanged. Inside the app it gets one extra style sheet so it matches
 # the page's look: the link colours of the app's own charts (checked with the dataviz palette validator; the tool's
@@ -673,6 +673,10 @@ svg text{fill:#dfe4f5}.colhead,.when,.meta{fill:#9ba6c8}.pid{fill:#7d89ad}.band{
 .act{background:rgba(251,179,21,.1);border-color:rgba(251,179,21,.35);color:#f6dfaa}
 .truth{color:#9ba6c8;border-top-color:rgba(255,255,255,.12)}
 """
+# on a phone the list of rings sits above the open ring instead of beside it
+RING_VIEW_PHONE_CSS = """@media (max-width:760px){body{display:block}nav{width:auto;height:auto;max-height:230px;
+border-right:0}main{padding:14px 12px}.ring{padding:16px 14px}}
+"""
 
 
 def themed_ring_view(page, theme):
@@ -680,7 +684,7 @@ def themed_ring_view(page, theme):
     if theme not in ('paper', 'night'):
         return page
     night = theme == 'night'
-    css = [RING_VIEW_NIGHT_CSS] if night else []
+    css = [RING_VIEW_PHONE_CSS] + ([RING_VIEW_NIGHT_CSS] if night else [])
     for old, pair in RING_VIEW_RECOLOUR.items():
         new = pair[1] if night else pair[0]
         if new:   # lines, labels and the legend; dark text on the brighter fill
@@ -788,8 +792,10 @@ main{padding-top:30px;padding-bottom:36px}
 .screen.on{display:block;animation:fade .35s ease}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:22px}
-.head h2{font-size:28px;line-height:1.2;letter-spacing:-.02em;margin:0;font-weight:750}
-.head p{margin:6px 0 0;color:var(--muted);max-width:740px}
+.head h2{font-size:34px;line-height:1.16;letter-spacing:-.02em;margin:0;font-weight:750}
+.head h2{text-wrap:balance}
+.head p{margin:8px 0 0;color:var(--muted);max-width:740px;font-size:16px}
+.kicker{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--brand-ink);margin-bottom:6px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:24px;
 margin-bottom:18px}
 :root[data-theme="night"] .card,:root[data-theme="night"] .rc,:root[data-theme="night"] .kpi{-webkit-backdrop-filter:blur(8px);
@@ -834,18 +840,28 @@ padding:5px 11px;white-space:nowrap}
 padding:4px 10px;white-space:nowrap}
 
 /* load */
-.feature{position:relative;overflow:hidden;background:var(--feature-bg)}
-.feature::after{content:"";position:absolute;right:-70px;top:-70px;width:230px;height:230px;border-radius:50%;
-border:1.5px dashed rgba(229,72,77,.38);box-shadow:0 0 0 30px rgba(229,72,77,.035),0 0 0 62px rgba(79,91,213,.035);
-pointer-events:none}
+.grid2.start{grid-template-columns:1.3fr 1fr}
+.feature{position:relative;overflow:hidden;background:var(--feature-bg);display:flex;align-items:center;gap:20px;padding:30px}
+.ftext{flex:1 1 280px;min-width:0;position:relative;z-index:1}
+.art{flex:0 1 340px;min-width:0;margin:0;text-align:center;position:relative;z-index:1}
+.art svg{display:block;width:100%;height:auto;overflow:visible}
+.art text{fill:var(--ink2);font-family:var(--font)}
+.art figcaption{font-size:13.5px;font-weight:650;color:var(--ink);margin-top:6px}
+.adisc{fill:var(--card-solid);stroke:var(--k-device_id);stroke-width:1.5}
+.aphone .ico{color:var(--k-device_id)}
+.aline{stroke:var(--red);stroke-width:1.8;stroke-dasharray:1;opacity:.75;animation:draw .7s ease both}
+.ahalo{fill:var(--red-soft);stroke:var(--red);stroke-width:1.2;stroke-dasharray:3 4}
+.aman{fill:var(--red)}.acore .ico{color:#fff}
+.aphone{animation:fade .5s ease both}
+.acore{transform-origin:170px 142px;animation:pop .6s 1.35s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes pop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
 .ibadge{width:46px;height:46px;border-radius:14px;display:grid;place-content:center;background:var(--brand-soft);
 color:var(--brand);margin-bottom:14px;flex:none}
 .ibadge.ok{background:var(--good-soft);color:var(--good-ink);margin:0}
-.feature h3{font-size:20px}
-.feature p{color:var(--muted);margin:8px 0 14px;max-width:440px}
-.facts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
-.fact{font-size:13px;font-weight:600;background:var(--card-solid);border:1px solid var(--line);border-radius:999px;padding:5px 12px}
-.fact b{color:var(--brand-ink)}
+.feature h3{font-size:22px}
+.feature p{color:var(--muted);margin:10px 0 24px;font-size:16.5px;line-height:1.55}
+.feature p b{color:var(--ink)}
 .upcard{display:flex;flex-direction:column}
 .upcard .drop{flex:1}
 .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;
@@ -857,6 +873,11 @@ transition:all .15s;min-height:178px}
 .dt{font-weight:650;font-size:16px}
 .ds{font-size:13px;color:var(--muted)}
 .ds u{color:var(--brand-ink);text-decoration-thickness:1.5px;text-underline-offset:2px}
+.safe{display:inline-flex;align-items:center;gap:6px;margin-top:10px;color:var(--good-ink)}
+.help{margin-top:14px}.help p{font-size:13.5px;color:var(--muted);margin:8px 0}
+.help dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:10px 0;font-size:13px}
+.help dt{font-family:var(--mono);font-size:12.5px;color:var(--ink2)}.help dd{margin:0;color:var(--muted)}
+.motto{font-weight:600;color:var(--muted)}
 .keyrow{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;border:1px solid var(--line);
 border-radius:14px}
 .keyrow>.ico{color:var(--muted)}
@@ -902,10 +923,10 @@ details summary{cursor:pointer;color:var(--brand-ink);font-weight:600;font-size:
 details[open] summary{margin-bottom:10px}
 
 /* detect */
-.empty{display:flex;align-items:center;gap:22px;padding:30px 28px}
-.empty .big{width:76px;height:76px;border-radius:50%;display:grid;place-content:center;background:var(--brand-soft);
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:20px;min-height:340px}
+.empty .big{width:104px;height:104px;box-shadow:0 0 0 26px var(--brand-soft),0 0 0 54px var(--surface2);margin:44px 0 40px;border-radius:50%;display:grid;place-content:center;background:var(--brand-soft);
 color:var(--brand-ink);flex:none;border:1.5px dashed var(--brand-line)}
-.empty b{font-size:17px;display:block;margin-bottom:2px}
+.empty b{font-size:21px;display:block;margin-bottom:2px}
 .legend{display:flex;gap:18px;font-size:13px;color:var(--ink2);flex-wrap:wrap}
 .legend span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
 .legend b{font-variant-numeric:tabular-nums}
@@ -1005,10 +1026,10 @@ cursor:default;transition:filter .15s}
 .meters .mh{font-size:11.5px;font-weight:650;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
 padding-top:0;border-bottom:1px solid var(--line)}
 .fname b{display:block;font-weight:650}
-.fname span{font-size:11.5px;color:var(--faint);font-family:var(--mono)}
 .meter{flex:1;height:8px;border-radius:999px;background:var(--track);overflow:hidden}
 .meter i{display:block;height:100%;border-radius:999px;background:var(--brand);width:0;
 transition:width .9s cubic-bezier(.2,.7,.2,1)}
+.ml{display:none}
 .mv{width:46px;text-align:right;font-variant-numeric:tabular-nums;font-weight:650;font-size:13.5px}
 
 /* the banknote-style background: guilloché, the fine line pattern printed on notes and cheques */
@@ -1026,8 +1047,24 @@ font-size:12.5px;line-height:1.45;box-shadow:0 10px 30px -10px rgba(0,0,0,.5);ma
 #tip span{color:var(--tip-muted)}
 footer{color:var(--faint);font-size:12.5px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
 padding-top:16px;padding-bottom:30px;border-top:1px solid var(--line)}
-@media (max-width:1020px){.grid2,.k3,.k4,.rings{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,1fr)}
+@media (max-width:1020px){.grid2,.grid2.start,.k3,.k4,.rings{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,1fr)}
 .tchips{display:none}.meters{grid-template-columns:1fr 1fr}.lk-right{margin-left:0}}
+@media (max-width:640px){.wrap{padding-left:16px;padding-right:16px}
+.bar{padding-top:16px}.eyebrow{font-size:10px;letter-spacing:.1em}.name{font-size:20px}.logo{width:42px;height:42px}
+.tchips{display:flex}.tchip:not(.tbtn){display:none}
+.steps{grid-template-columns:repeat(4,1fr);gap:2px;padding-top:16px}
+.step{flex-direction:column;align-items:center;gap:6px;padding:10px 2px 12px}.step .s{display:none}.step .t{font-size:13px}
+.head,.chead{flex-direction:column;align-items:stretch;gap:14px}.head h2{font-size:26px}
+.card{padding:18px}.card.flush{padding:0}.feature{flex-direction:column;align-items:stretch;padding:22px}
+.ftext{flex:none}.art{flex:none;width:100%;max-width:320px;margin:0 auto}.feature .btn.lg{width:100%}
+.kpis:not(.k3){grid-template-columns:1fr 1fr}.k4 .hero,.k4 .kpi:last-child,.kpis:not(.k3):not(.k4) .kpi:last-child:nth-child(odd){grid-column:1/-1}.kpi{padding:14px}.kpi .v{font-size:24px}.kpi .l{font-size:12.5px}
+.dhead{flex-wrap:wrap}.dhead .badge{margin-left:0}.empty{min-height:300px}
+.lk-right{width:100%}.verdict{min-width:0;flex:1}.graphbox{overflow-x:auto}.graph{min-width:760px}
+.sechead{flex-direction:column;align-items:stretch}.search{padding-left:12px}kbd{display:none}
+.hero-n{font-size:64px}.meters .mh{display:none}.meters{grid-template-columns:1fr 1fr}
+.meters>div{border-bottom:0;padding:4px 6px;flex-wrap:wrap;gap:4px 8px}.ml{display:block;width:100%;font-size:12px;color:var(--muted)}.meters>.fname{padding-top:16px}.meters>.small{padding-top:16px;justify-content:flex-end}
+.meters>div:nth-child(4n){border-bottom:1px solid var(--line2);padding-bottom:16px}
+.meters>div:nth-child(4n+3){border-bottom:1px solid var(--line2);padding-bottom:16px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style></head>
 <body>
@@ -1050,48 +1087,56 @@ padding-top:16px;padding-bottom:30px;border-top:1px solid var(--line)}
 <div><div class="eyebrow">Fraud-ring detection for instant loans</div><div class="name">One Person, Many Phones</div></div>
 </div>
 <div class="tchips">
-<span class="tchip"><span class="dot"></span><span id="mode-text">Offline · runs on this computer</span></span>
-<span class="tchip">Team kpn_balance · PS-02</span>
+<span class="tchip"><span class="dot"></span><span id="mode-text">Online demo</span></span>
+<span class="tchip team">Team kpn_balance · PS-02</span>
 <button class="tchip tbtn" id="theme-btn" type="button"></button>
 </div>
 </div>
 <nav class="wrap steps" id="tabs" role="tablist">
 <button class="step on" data-s="load" data-n="1" role="tab"><span class="num">1</span><span class="tx"><span class="t">Load</span>
-<span class="s">Choose the data</span></span></button>
+<span class="s">Start here</span></span></button>
 <button class="step" data-s="detect" data-n="2" role="tab" disabled><span class="num">2</span><span class="tx">
 <span class="t">Detect</span><span class="s">Find the rings</span></span></button>
 <button class="step" data-s="explore" data-n="3" role="tab" disabled><span class="num">3</span><span class="tx">
-<span class="t">Explore</span><span class="s">Rings and look-ups</span></span></button>
+<span class="t">Explore</span><span class="s">Meet the rings</span></span></button>
 <button class="step" data-s="evaluate" data-n="4" role="tab" disabled><span class="num">4</span><span class="tx">
-<span class="t">Evaluate</span><span class="s">Score the run</span></span></button>
+<span class="t">Evaluate</span><span class="s">Check the score</span></span></button>
 </nav>
 </header>
 
 <main class="wrap">
 
 <section class="screen on" id="s-load">
-<div class="head"><div><h2>Load applications</h2>
-<p>Start with our test set, or bring your own CSV with the 11 PS-02 columns. <span id="privacy">Files are read on this
-computer and are never sent anywhere.</span></p></div></div>
-<div class="grid2">
+<div class="head"><div><div class="kicker">Load applications</div><h2>Fifty applications. Fifty names. One person?</h2>
+<p>Let's find out.</p></div></div>
+<div class="grid2 start">
 <div class="card feature">
+<div class="ftext">
 <div class="ibadge" data-icon="db" data-size="22"></div>
 <h3>Our test set</h3>
-<p>Synthetic instant-loan applications with fraud rings hidden among honest families, neighbours and village service
-centres, plus the answer key to score the run.</p>
-<div class="facts" id="sample-facts"></div>
+<p><b id="n-apps">5,000</b> loan applications. <b id="n-rings">40</b> fraud rings hiding among honest families.
+Can you spot them?</p>
 <button class="btn lg" id="use-sample"><span data-icon="play" data-size="18"></span>Use our test data</button>
+</div>
+<figure class="art"><div id="art"></div><figcaption>Six applications. Six phones. One person.</figcaption></figure>
 </div>
 <div class="card upcard">
 <label class="drop" id="drop"><input type="file" id="file-apps" accept=".csv,text/csv">
 <span class="ibadge" data-icon="upload" data-size="22"></span>
-<span class="dt">Drop <span class="mono">applications.csv</span> here</span>
-<span class="ds">or <u>browse your computer</u> · CSV, UTF-8, up to <span id="max-mb">30</span> MB</span>
+<span class="dt">Try your own file</span>
+<span class="ds">Drop it here or <u>browse your computer</u></span>
+<span class="ds safe"><span data-icon="lock" data-size="14"></span><span id="privacy">Your file is never saved.</span></span>
 </label>
 <div class="keyrow"><span data-icon="key" data-size="18"></span>
-<div class="grow"><b>Answer key</b> <span class="muted">· optional <span class="mono">labels.csv</span>, to score the run</span></div>
+<div class="grow"><b>Know the answers?</b> <span class="muted">Add them to see the score.</span></div>
 <label class="btn ghost sm disabled" id="labels-btn" title="Load applications first"><input type="file" id="file-labels"
 accept=".csv,text/csv" disabled>Add answer key</label></div>
+<details class="help"><summary>What file do I need?</summary>
+<p>A CSV saved as UTF-8, up to <span id="max-mb">30</span> MB, with one application per row and these 11 columns:</p>
+<dl id="file-cols"></dl>
+<p>The answer key is optional: a CSV with the columns <code>application_id</code> and <code>ring_id</code>, listing only
+the applications that belong to a ring.</p>
+<p id="keep-note"></p></details>
 </div>
 </div>
 <div id="load-msg"></div>
@@ -1102,19 +1147,18 @@ accept=".csv,text/csv" disabled>Add answer key</label></div>
 <div class="kpis" id="load-stats"></div>
 <h4>First rows</h4>
 <div class="tablewrap"><table id="load-table"></table></div>
-<div class="cta"><span class="muted small">Next, score every application.</span>
+<div class="cta"><span class="muted small">Ready? Let's see who is connected.</span>
 <button class="btn" id="to-detect">Go to Detect<span data-icon="arrow" data-size="16"></span></button></div>
 </div>
 </section>
 
 <section class="screen" id="s-detect">
-<div class="head"><div><h2>Detect rings</h2>
-<p>Scores every application with the same detector <code>run.py</code> uses, then groups the applications that belong to
-one ring.</p></div>
+<div class="head"><div><div class="kicker">Detect rings</div><h2>Names are easy to change. Bank accounts are harder.</h2>
+<p>We follow what people share: phones, SIMs and bank accounts.</p></div>
 <button class="btn lg" id="run-detect"><span data-icon="play" data-size="18"></span>Run detector</button></div>
 <div id="detect-msg"></div>
 <div class="card empty" id="detect-empty"><div class="big" data-icon="target" data-size="30"></div>
-<div><b>Nothing scored yet</b><span class="muted" id="detect-empty-t">Click Run detector to score every application.</span>
+<div><b id="detect-empty-t">The applications are waiting.</b><span class="muted">Press Run detector to see which ones belong together.</span>
 </div></div>
 <div id="detect-info" hidden>
 <div class="kpis k4">
@@ -1136,8 +1180,8 @@ one ring.</p></div>
 <details class="lk-sec" id="members-box"><summary id="members-sum">View ring members as a table</summary>
 <div class="tablewrap short"><table id="members-table"></table></div></details>
 </div>
-<div class="sechead"><div><h3>Highest-risk rings</h3><p class="muted small" style="margin:4px 0 0">Click a ring to see who
-is in it and what they share.</p></div>
+<div class="sechead"><div><h3>Highest-risk rings</h3><p class="muted small" style="margin:4px 0 0">Open one to see who
+is in it and what gave them away.</p></div>
 <button class="btn ghost" id="see-all"><span>See all <span id="all-n"></span> rings</span><span data-icon="arrow"
 data-size="16"></span></button></div>
 <div class="rings" id="ring-cards"></div>
@@ -1145,47 +1189,47 @@ data-size="16"></span></button></div>
 </section>
 
 <section class="screen" id="s-explore">
-<div class="head"><div><h2>Explore</h2>
-<p>Look up any application, or browse every flagged ring with the reasons behind it.</p></div></div>
+<div class="head"><div><div class="kicker">Explore</div><h2>Families share phones too.</h2>
+<p>So we never flag anyone without a reason you can read. Look someone up, or open a ring.</p></div></div>
 <div class="card">
 <form class="search" id="search"><span data-icon="search" data-size="20"></span>
-<input id="q" placeholder="Application id or name, e.g. A00024 or Nayak" autocomplete="off" aria-label="Application id or name">
+<input id="q" placeholder="Try A00024 or Nayak" autocomplete="off" aria-label="Application id or name">
 <kbd title="Press / to search">/</kbd><button class="btn">Look up</button></form>
 </div>
 <div id="lookup"></div>
 <div class="card flush">
-<div class="chead pad"><div><h3>All flagged rings</h3><p class="muted">Highest risk first. Each ring shows why it was
-flagged, who is in it and what they share. This is the same view as <code>tools/ring_view.py</code>.</p></div>
+<div class="chead pad"><div><h3>All flagged rings</h3><p class="muted">Highest risk first: who is in it, what they
+share and what to do next.</p></div>
 <a class="btn ghost sm" id="rv-full" href="/ringview" target="_blank" rel="noopener">Open full screen<span data-icon="ext" data-size="15"></span></a></div>
 <iframe id="rings" title="Ring view" src="about:blank"></iframe>
 </div>
 </section>
 
 <section class="screen" id="s-evaluate">
-<div class="head"><div><h2>Evaluate</h2>
-<p>The official PS-02 metric, calculated now from this run against the answer key. The detector never sees the answer
-key.</p></div></div>
+<div class="head"><div><div class="kicker">Evaluate</div><h2>So, did we catch them?</h2>
+<p>We mark our own work with the official PS-02 score. The detector never sees the answer key.</p></div></div>
 <div id="eval-msg"></div>
 <div id="eval-info" hidden>
 <div class="card">
 <div class="score-top"><div><div class="hero-n"><span id="e-total">0</span><span class="of">/ 100</span></div>
-<div class="muted" style="margin-top:8px">official PS-02 score on <span id="e-name"></span></div></div>
+<div class="muted" style="margin-top:8px">official PS-02 score · <span id="e-name"></span></div></div>
 <div class="formula">50 × members caught <i>+</i> 25 × ring precision <i>+</i> 25 × ring recall</div></div>
 <div class="seg" id="seg"></div>
 <div class="seg-legend" id="seg-legend"></div>
 </div>
 <div class="kpis k3" id="e-parts"></div>
 <div class="card" id="fam-card"><div class="chead"><div><h3>By attack family</h3>
-<p class="muted">Members caught: the share of the family's ring members scored above the line where 2% of honest
-applications would be flagged. Rings recovered: the share of its rings that came back as one detected ring (Jaccard
-0.5 or more).</p></div></div>
+<p class="muted">Every ring has its own trick. Here is how we did against each one, misses included.</p>
+<details class="help"><summary>How is this counted?</summary><p>Members caught: the share of ring members scored above the
+line where only 2% of honest applications would be flagged. Rings recovered: the share of rings we found as one group that
+overlaps the real ring by at least half.</p></details></div></div>
 <div class="meters" id="fam"></div></div>
 </div>
 </section>
 
 </main>
 <footer class="wrap"><span>Team kpn_balance · PS-02 One Person, Many Phones</span>
-<span>Same detector as <code>run.py</code> · Python standard library only · <span id="foot-privacy">nothing leaves this computer</span></span></footer>
+<span class="motto">Fast loans for the honest many. A closed door for the few.</span></footer>
 <div id="tip" role="tooltip" hidden></div>
 
 <script>
@@ -1196,6 +1240,17 @@ const RM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: redu
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const GOOD = "#0aac23", CRIT = "#dc3c3d";      // status colours: the same in both themes
 // theme colours live in CSS variables (checked with the dataviz palette validator for each theme's surface)
+const LOCAL = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+const FIELDS = {   // the 11 PS-02 columns: a heading for tables, and what to put in the file
+  application_id: ["Application", "a different id for every application"],
+  ts: ["Applied", "date and time, like 2026-09-01T10:00:00"],
+  name: ["Name", "the applicant's name"], dob: ["Born", "date of birth, like 1990-01-31"],
+  pin_code: ["Pin code", "6-digit pin code"], device_id: ["Phone", "id of the phone used"],
+  sim_hash: ["SIM", "id of the SIM card"], payout_account_hash: ["Bank account", "id of the account the loan is paid into"],
+  ifsc: ["Branch", "the bank branch's IFSC code"], amount: ["Amount", "rupees asked for"],
+  channel: ["Channel", "how they applied, such as android or web"],
+};
+const field = c => FIELDS[c] ? FIELDS[c][0] : c;
 const KIND = {
   device_id: {one: "phone", many: "phones", icon: "phone", col: "var(--k-device_id)"},
   sim_hash: {one: "SIM", many: "SIMs", icon: "sim", col: "var(--k-sim_hash)"},
@@ -1206,6 +1261,7 @@ const ICONS = {
   phone: [["rect", {x: 7, y: 2.5, width: 10, height: 19, rx: 2.2}], ["path", {d: "M11 18.5h2"}]],
   sim: [["path", {d: "M7 2.5h7l5 5v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z"}],
         ["rect", {x: 8.5, y: 11, width: 7, height: 7, rx: 1.2}]],
+  lock: [["rect", {x: 5, y: 10.5, width: 14, height: 10, rx: 2.4}], ["path", {d: "M8 10.5V7.5a4 4 0 0 1 8 0v3"}]],
   bank: [["path", {d: "M3 9.5 12 4l9 5.5"}], ["path", {d: "M5 10v8M9.7 10v8M14.3 10v8M19 10v8"}], ["path", {d: "M3 21h18"}]],
   user: [["circle", {cx: 12, cy: 8, r: 4}], ["path", {d: "M4.5 21c.8-4 4-6 7.5-6s6.7 2 7.5 6"}]],
   users: [["circle", {cx: 9, cy: 8, r: 3.5}], ["path", {d: "M2.5 20c.7-3.6 3.4-5.5 6.5-5.5s5.8 1.9 6.5 5.5"}],
@@ -1319,7 +1375,8 @@ function hideTip() { tip.hidden = true; }
 function link(text, fn) { return el("a", {cls: "link", text, href: "#", on: e => { e.preventDefault(); fn(); }}); }
 
 async function api(method, path, body) {
-  const down = "The app stopped answering. Is app.py still running?";
+  const down = LOCAL ? "The app stopped answering. Is app.py still running?"
+    : "We lost the connection. Wait a few seconds, then try again.";
   let r, j;
   try { r = await fetch(path, {method, body}); } catch (e) { throw new Error(down); }
   try { j = await r.json(); } catch (e) { throw new Error(down); }
@@ -1340,11 +1397,11 @@ function setStep(b, sub, done) {
 function refreshSteps() {
   const d = state.data, det = state.detect;
   tabs.detect.disabled = !d; tabs.explore.disabled = !det; tabs.evaluate.disabled = !det;
-  setStep(tabs.load, d ? fmt(d.rows) + " applications" : "Choose the data", !!d);
+  setStep(tabs.load, d ? fmt(d.rows) + " applications" : "Start here", !!d);
   setStep(tabs.detect, det ? det.rings + " rings in " + det.seconds.toFixed(2) + " s" : "Find the rings", !!det);
-  setStep(tabs.explore, "Rings and look-ups", false);
+  setStep(tabs.explore, "Meet the rings", false);
   setStep(tabs.evaluate, state.eval ? state.eval.total.toFixed(1) + " / 100"
-    : d && !d.labels ? "Needs an answer key" : "Score the run", !!state.eval);
+    : d && !d.labels ? "Needs an answer key" : "Check the score", !!state.eval);
 }
 function show(name, keepScroll) {
   for (const [k, b] of Object.entries(tabs)) { b.classList.toggle("on", k === name); b.setAttribute("aria-selected", k === name); }
@@ -1369,23 +1426,24 @@ function showData(d, text, keepDetect) {
   if (text) msg($("load-msg"), "ok", text);
   $("load-info").hidden = false;
   $("d-name").textContent = d.name;
-  $("d-sub").textContent = (d.first ? day(d.first) + " to " + day(d.last) + " · " : "") + d.columns.length + " columns";
+  $("d-sub").textContent = d.first ? day(d.first) + " to " + day(d.last) : "";
   const k = clear($("load-stats"));
   k.append(kpi(fmt(d.rows), "applications"), kpi(fmt(d.phones), "different phones"),
     kpi(fmt(d.accounts), "bank accounts"), kpi(fmt(d.pins), "pin codes"));
   if (d.labels) k.append(kpi(fmt(d.label_rings), "rings in the answer key"));
   const hashy = c => c === "device_id" || c === "sim_hash" || c === "payout_account_hash";
-  table($("load-table"), d.columns, d.sample.map(r => r.map((v, i) => hashy(d.columns[i]) ?
+  table($("load-table"), d.columns.map(field), d.sample.map(r => r.map((v, i) => hashy(d.columns[i]) ?
     el("span", {title: v, text: short(v)}) : d.columns[i] === "ts" ? v.replace("T", " ").slice(0, 16) : v)),
     d.columns.map(c => c === "application_id" || hashy(c) ? "mono" : c === "amount" ? "num" : ""));
   $("labels-btn").classList.remove("disabled"); $("labels-btn").removeAttribute("title");
   $("file-labels").disabled = false;
-  $("detect-empty-t").textContent = "Click Run detector to score all " + fmt(d.rows) + " applications.";
+  $("detect-empty-t").textContent = fmt(d.rows) + " application" + (d.rows === 1 ? " is" : "s are") + " waiting.";
   refreshSteps();
 }
+function toData() { clear($("load-msg")); $("load-info").scrollIntoView({behavior: RM ? "auto" : "smooth", block: "nearest"}); }
 $("use-sample").addEventListener("click", async e => {
   const b = e.currentTarget; busy(b, "Loading…");
-  try { showData((await api("POST", "/api/load-sample")).data, "Loaded our test set and its answer key."); }
+  try { showData((await api("POST", "/api/load-sample")).data); toData(); }
   catch (err) { msg($("load-msg"), "err", err.message); }
   idle(b);
 });
@@ -1404,7 +1462,7 @@ async function uploadFile(f, kind) {
       showData(j.data, "Answer key loaded: " + fmt(j.data.labels) + " ring members in " + fmt(j.data.label_rings) +
         " rings.", true);
       if (state.detect) setRings(ringSrc());
-    } else showData(j.data, "Loaded " + f.name + ".");
+    } else { showData(j.data); toData(); }
   } catch (err) { msg($("load-msg"), "err", err.message); }
 }
 $("file-apps").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; uploadFile(f, "applications"); });
@@ -1435,9 +1493,9 @@ function showDetect(d, animate) {
   $("lg-in").textContent = fmt(d.in_rings); $("lg-out").textContent = fmt(d.scored - d.in_rings);
   const sq = d.squares;
   $("waffle-cap").textContent = sq.unit === 1
-    ? "Each square is one application, in the order it arrived. Hover to see it, click to look it up."
-    : "Each square is " + sq.unit + " applications in a row, in the order they arrived; red means at least one of " +
-      "them is in a ring. Hover to see them, click to look up the first.";
+    ? "Every square is one application. Red ones are in a ring. Pick any square to see who it is."
+    : "Every square is " + sq.unit + " applications. Red means at least one of them is in a ring. Pick a square to " +
+      "look up its first one.";
   $("ax-first").textContent = state.data && state.data.first ? day(state.data.first) : "";
   $("ax-last").textContent = state.data && state.data.last ? day(state.data.last) : "";
   const members = [];
@@ -1533,14 +1591,14 @@ function ringCard(r) {
 }
 async function loadRingCards() {
   const box = $("ring-cards");
-  msg(box, "info", "Describing the rings…");
+  msg(box, "info", "Getting to know the rings…");
   try {
     const j = await api("GET", "/api/rings?limit=9");
     clear(box);
     $("all-n").textContent = j.total;
     $("see-all").hidden = !j.total;
     for (const r of j.rings) box.append(ringCard(r));
-    if (!j.rings.length) msg(box, "info", "No ring was flagged in this file.");
+    if (!j.rings.length) msg(box, "info", "No rings in this file. Everyone here looks like themselves.");
   } catch (err) { msg(box, "err", err.message); }
 }
 $("see-all").addEventListener("click", () => { show("explore"); $("rings").scrollIntoView({behavior: RM ? "auto" : "smooth"}); });
@@ -1628,11 +1686,11 @@ function lookupCard(m) {
         el("span", {text: "Not part of any ring"})))));
   card.append(head);
   if (m.label !== undefined) card.append(el("div", {cls: "truth"}, icon("key", 14),
-    "Answer key (test data only): " + (m.label ? "ring " + m.label : "honest")));
+    "Answer key: " + (m.label ? "ring " + m.label : "honest")));
   if (bad) card.append(el("div", {cls: "lk-sec"}, el("button", {cls: "btn ghost sm", type: "button",
     on: () => openRing(m.ring)}, "Open ring " + m.ring, icon("arrow", 15))));
   if (m.reasons && m.reasons.length) card.append(el("div", {cls: "lk-sec"},
-    el("h4", {text: bad ? "Why it was flagged" : "What the detector noticed (not enough to flag it)"}),
+    el("h4", {text: bad ? "Why it was flagged" : "What we noticed (not enough to flag it)"}),
     el("ul", {cls: "reasons"}, ...m.reasons.map(x => el("li", {}, icon(bad ? "alert" : "dot", 16),
       el("span", {text: x.charAt(0).toUpperCase() + x.slice(1)}))))));
   const sec = el("div", {cls: "lk-sec"});
@@ -1647,10 +1705,10 @@ function lookupCard(m) {
       o.score == null ? "" : pct(o.score, 0), o.ring || "none"]), ["", "", "", "", "num", "mono"]);
     sec.append(el("details", {cls: "lk-sec"}, el("summary", {text: "View as a table"}), el("div", {cls: "tablewrap"}, t)));
   } else sec.append(el("h4", {text: "Connections"}),
-    el("p", {cls: "muted", text: "No other application shares its phone, SIM or bank account."}));
+    el("p", {cls: "muted", text: "Nobody else here uses this phone, SIM or bank account."}));
   card.append(sec);
   card.append(el("details", {cls: "lk-sec"}, el("summary", {text: "All fields"}), el("div", {cls: "fields"},
-    ...Object.entries(r).map(([k, v]) => el("div", {}, el("span", {text: k}), el("b", {text: v || "—"}))))));
+    ...Object.entries(r).map(([k, v]) => el("div", {}, el("span", {text: field(k)}), el("b", {text: v || "none"}))))));
   return card;
 }
 function matchList(j, q) {
@@ -1666,12 +1724,12 @@ function matchList(j, q) {
 async function doLookup(q) {
   q = (q || "").trim(); $("q").value = q;
   const box = $("lookup");
-  if (!q) { msg(box, "info", "Type an application id, such as A00024, or part of a name."); return; }
+  if (!q) { msg(box, "info", "Who are you looking for? Type a name or an application id."); return; }
   try {
     const j = await api("GET", "/api/lookup?q=" + encodeURIComponent(q));
     clear(box);
     if (j.match) box.append(lookupCard(j.match));
-    else if (!j.matches.length) msg(box, "info", "No application matches “" + q + "”.");
+    else if (!j.matches.length) msg(box, "info", "Nobody called “" + q + "” in this file. Try another name or an application id.");
     else box.append(matchList(j, q));
     box.scrollIntoView({behavior: RM ? "auto" : "smooth", block: "nearest"});
   } catch (err) { msg(box, "err", err.message); }
@@ -1684,10 +1742,10 @@ document.addEventListener("keydown", e => {
 });
 
 // ---- 4. Evaluate
-function meterCell(v) {
+function meterCell(v, what) {
   const fill = el("i");
   requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = (100 * v) + "%"; }));
-  return el("div", {}, el("div", {cls: "meter", role: "meter", "aria-valuenow": Math.round(100 * v),
+  return el("div", {}, el("span", {cls: "ml", text: what}), el("div", {cls: "meter", role: "meter", "aria-label": what, "aria-valuenow": Math.round(100 * v),
     "aria-valuemin": 0, "aria-valuemax": 100}, fill), el("span", {cls: "mv", text: pct(v, 0)}));
 }
 function renderEval(j) {
@@ -1725,9 +1783,9 @@ function renderEval(j) {
   $("fam-card").hidden = !j.families.length;
   for (const h of ["Attack family", "Size", "Members caught", "Rings recovered"]) fam.append(el("div", {cls: "mh", text: h}));
   for (const f of j.families) {
-    fam.append(el("div", {cls: "fname"}, el("div", {}, el("b", {text: human(f.family)}), el("span", {text: f.family}))));
+    fam.append(el("div", {cls: "fname"}, el("b", {text: human(f.family)})));
     fam.append(el("div", {cls: "small muted", text: f.rings + " rings · " + f.members + " applications"}));
-    fam.append(meterCell(f.recall), meterCell(f.ring_recall));
+    fam.append(meterCell(f.recall, "Members caught"), meterCell(f.ring_recall, "Rings recovered"));
   }
 }
 async function runEvaluate() {
@@ -1803,23 +1861,45 @@ function drawBackdrop() {
   clear($("hfx")).append(hs);
 }
 
+// the picture on the Load screen: ring G00483 of our test set, one person who applied from six phones
+const ART = ["Jyothi Behera", "Joti Behera", "JYOTI BEHERA", "Jyothi Behera", "JOTI BEHERA", "Jyothi Behera"];
+function drawArt() {
+  const W = 340, H = 286, cx = 170, cy = 142;
+  const spot = [[170, 44], [284, 86], [284, 192], [170, 240], [56, 192], [56, 86]];
+  const svg = sv("svg", {viewBox: "0 0 " + W + " " + H, role: "img",
+    "aria-label": "Six phones, each with a differently written name, all linked to one person"});
+  spot.forEach(([x, y], i) => svg.append(sv("path", {d: "M" + x + " " + y + "L" + cx + " " + cy, class: "aline", pathLength: 1,
+    style: "animation-delay:" + (.5 + i * .16) + "s"})));
+  spot.forEach(([x, y], i) => {
+    const g = sv("g", {class: "aphone", style: "animation-delay:" + i * .1 + "s"});
+    g.append(sv("circle", {cx: x, cy: y, r: 21, class: "adisc"}), icon("phone", 21, {x: x - 10.5, y: y - 10.5}),
+      sv("text", {x, y: i ? y + 37 : y - 29, "text-anchor": "middle", "font-size": 12, "font-weight": 600}, ART[i]));
+    svg.append(g);
+  });
+  const c = sv("g", {class: "acore"});
+  c.append(sv("circle", {cx, cy, r: 41, class: "ahalo"}), sv("circle", {cx, cy, r: 30, class: "aman"}),
+    icon("user", 30, {x: cx - 15, y: cy - 16}));
+  svg.append(c);
+  clear($("art")).append(svg);
+}
+
 // ---- start: theme, background and icons, then pick up where the server is (the page may have been reloaded)
 setTheme(theme(), false);
 drawBackdrop();
+drawArt();
+for (const [c, [, what]] of Object.entries(FIELDS)) $("file-cols").append(el("dt", {text: c}), el("dd", {text: what}));
 for (const e of document.querySelectorAll("[data-icon]")) e.prepend(icon(e.dataset.icon, +e.dataset.size || 16));
 api("GET", "/api/state").then(j => {
   state.maxBytes = j.max_bytes || state.maxBytes;
-  if (j.hosted) {                       // the online demo: say where files go, and for how long
-    $("mode-text").textContent = "Online demo";
-    $("privacy").textContent = "Files you upload go to this demo's server, are kept in memory for your visit only, " +
-      "never saved, and dropped " + j.keep_minutes + " minutes after you stop using the page.";
-    $("foot-privacy").textContent = "uploads are never saved";
+  if (j.hosted) $("keep-note").textContent = "Your file is held in memory for your visit only, and dropped " +
+    j.keep_minutes + " minutes after you stop using the page.";
+  else {
+    $("mode-text").textContent = "Runs on this computer";
+    $("privacy").textContent = "Your file never leaves this computer.";
   }
   $("max-mb").textContent = Math.round(state.maxBytes / 1048576);
-  const s = j.sample || {}, facts = $("sample-facts");
-  if (s.rows) facts.append(el("span", {cls: "fact"}, el("b", {text: fmt(s.rows)}), " applications"),
-    el("span", {cls: "fact"}, el("b", {text: fmt(s.rings)}), " labelled rings"),
-    el("span", {cls: "fact"}, el("b", {text: fmt(s.families)}), " attack families"));
+  const s = j.sample || {};
+  if (s.rows) { $("n-apps").textContent = fmt(s.rows); $("n-rings").textContent = fmt(s.rings); }
   if (j.data) showData(j.data);
   if (j.detect) showDetect(j.detect, false);
   refreshSteps();
