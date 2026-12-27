@@ -101,7 +101,9 @@ applications; steps out of order are refused; the honest Nayak family (A00024) i
 ring; the Detect screen's picture has one square per application in time order (or groups of applications in a big
 file) without losing a ring member; each ring card says exactly what the ring view says about that ring, in the same
 order; the night and light looks define every colour the page uses, the embedded ring view gets the same link
-colours as the page's own charts and otherwise stays byte for byte the page `tools/ring_view.py` writes; and the real
+colours as the page's own charts and otherwise stays byte for byte the page `tools/ring_view.py` writes; the wording
+has no implementation details, its test set numbers and file columns are the real ones, and the picture on the Load
+screen is a real flagged ring (G00483); and the real
 server on 127.0.0.1 serves a page that loads nothing from the network and never writes file contents as HTML, answers
 413 to an oversize upload, 404 to unknown paths and 403 to requests for another host name. In hosted mode (`--public`), each
 visitor gets their own session from a random cookie and cannot see or change another's; the test set is scored once
