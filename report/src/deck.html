@@ -18,7 +18,7 @@ body{font-family:Inter,"Noto Sans","Segoe UI",Roboto,Arial,sans-serif;color:var(
 .k{font-size:14px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--red);margin-bottom:10px}
 .dark .k{color:#ff8a8f}
 h1,h2,h3{font-family:"Inter Display",Inter,"Noto Sans",sans-serif}
-h1{font-size:76px;line-height:1.0;margin:0 0 22px;font-weight:800;letter-spacing:-.02em}
+h1{font-size:76px;line-height:1.0;margin:0 0 16px;font-weight:800;letter-spacing:-.02em}
 h2{font-size:40px;line-height:1.12;margin:0 0 26px;font-weight:800;letter-spacing:-.01em}
 h3{font-size:21px;margin:0 0 4px;font-weight:700}
 p{margin:0}
@@ -31,7 +31,7 @@ p{margin:0}
 .b-indigo{background:#e8eafc;color:#3a44b0} .b-amber{background:#fff3dc;color:#8a5a00}
 
 /* slide 1 */
-.event{display:flex;align-items:center;gap:10px;margin-bottom:56px}
+.event{display:flex;align-items:center;gap:10px;margin-bottom:30px}
 .logo-pill{background:#fff;color:var(--navy);border-radius:10px;padding:8px 14px;font-weight:800;font-size:15px;letter-spacing:.01em;display:flex;align-items:center;height:48px}
 .logo-pill img{height:34px;display:block}
 .logo-pill.tb img{height:28px}
@@ -40,7 +40,7 @@ p{margin:0}
 .event .x{color:rgba(255,255,255,.6);font-size:18px}
 .event .name{margin-left:10px;color:rgba(255,255,255,.75);font-size:15px;font-weight:600}
 .lede{font-size:23px;line-height:1.45;color:rgba(255,255,255,.82);max-width:600px}
-.team{margin-top:26px;font-size:17px;color:rgba(255,255,255,.7)} .team b{color:#fff}
+.team{margin:18px 0 12px;font-size:17px;color:rgba(255,255,255,.7)} .team b{color:#fff}
 .kpis{position:absolute;left:68px;bottom:66px;display:flex;gap:14px}
 .kpi{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px 18px;width:172px}
 .kpi b{display:block;font-size:30px;font-weight:700;line-height:1.1}
@@ -136,6 +136,15 @@ p{margin:0}
 .facts{position:absolute;left:68px;right:68px;bottom:60px;display:flex;gap:10px;flex-wrap:wrap}
 .fact{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:8px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:14.5px;font-weight:600}
 .fact .ic{width:18px;height:18px;color:#7ee0cf}
+
+/* live demo link (slides 1, 4, 6) */
+.live{display:inline-flex;align-items:center;gap:9px;border-radius:999px;padding:7px 15px;font-size:15px;line-height:20px;white-space:nowrap;text-decoration:none;color:#fff;background:rgba(14,159,138,.22);border:1px solid rgba(126,224,207,.55)}
+.live b{color:#7ee0cf} .live .ic{width:17px;height:17px;color:#7ee0cf}
+.live.light{background:var(--teal-soft);border-color:#a9ddd3;color:var(--ink);font-size:13.5px;padding:7px 11px;gap:7px}
+.live.light b,.live.light .ic{color:var(--teal-ink)}
+.try{position:absolute;left:840px;top:458px}
+.try .live{font-size:14.5px;padding:7px 12px;gap:7px}
+.try .nh{font-size:14px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#7ee0cf;margin-bottom:12px}
 </style></head><body>
 
 <!-- icon set (original, drawn for this deck) -->
@@ -180,6 +189,7 @@ p{margin:0}
   <p class="lede">We find fraud rings in instant-loan sign-ups, leave families, neighbours and village
   service-centre users alone, and show an analyst why on one screen.</p>
   <div class="team"><b>Team kpn_balance</b> · Pratyush Kumar · Kritagya · Kshitiz Kumar Rai</div>
+  <a class="live" href="https://ps02-one-person-many-phones.onrender.com/"><svg class="ic"><use href="#i-arrow"/></svg><b>Try it live</b>ps02-one-person-many-phones.onrender.com</a>
   <div class="kpis">
     <div class="kpi"><b>0.3 s</b><span>to score 5,000 applications on one core</span></div>
     <div class="kpi"><b>14</b><span>attack families in our generator</span></div>
@@ -312,7 +322,7 @@ p{margin:0}
     <span class="chip"><svg class="ic"><use href="#i-id"/></svg>Name and birth date</span>
     <span class="chip"><svg class="ic"><use href="#i-rupee"/></svg>Amount</span>
     <span class="chip"><svg class="ic"><use href="#i-clock"/></svg>Time</span>
-    <span class="no"><svg><use href="#s-miss"/></svg>Not allowed: contacts, photos or location (RBI Digital Lending Directions 2025, Google Play policy)</span>
+    <span class="no"><svg><use href="#s-miss"/></svg>Not allowed: contacts, photos or precise location (RBI Digital Lending Directions 2025, Google Play policy)</span>
   </div>
   <div class="foot"><span>kpn_balance · PS-02 · every figure is sourced in report/assumptions.md</span><span>2</span></div>
 </section>
@@ -380,8 +390,8 @@ p{margin:0}
     <div class="callout"><div class="num">2</div><div><h3>Reasons in plain words</h3><p>Straight from the detector's rules, no jargon.</p></div></div>
     <div class="callout"><div class="num">3</div><div><h3>Who shares what</h3><p>Every application on the left, linked to the shared phone, SIM or bank account on the right.</p></div></div>
     <div class="callout"><div class="num">4</div><div><h3>What to do next</h3><p>Hold the payout, verify the identity, or review the group together.</p></div></div>
-    <p style="font-size:14px;color:var(--muted);margin-top:4px">One offline HTML page, no network</p>
-    <p style="margin-top:6px"><code style="display:inline-block;white-space:nowrap;font-family:'JetBrains Mono',monospace;font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px">python tools/ring_view.py --input applications.csv</code></p>
+    <a class="live light" href="https://ps02-one-person-many-phones.onrender.com/"><svg class="ic"><use href="#i-arrow"/></svg><b>Try it live</b>ps02-one-person-many-phones.onrender.com</a>
+    <p style="font-size:14px;color:var(--muted);margin-top:10px">Also works offline, as one HTML page</p>
   </div>
   <div class="frame">
     <div class="bar"><i></i><i></i><i></i><span>ring_view.html#G00850</span></div>
@@ -439,6 +449,7 @@ p{margin:0}
     <div class="ni"><div class="badge"><svg class="ic"><use href="#i-link"/></svg></div><p><b>Merge slow fragments</b> that share a payout pattern over weeks.</p></div>
     <div class="ni"><div class="badge"><svg class="ic"><use href="#i-bolt"/></svg></div><p><b>Score each application as it arrives</b>, rescoring only its group.</p></div>
   </div>
+  <div class="try"><div class="nh">Try it live</div><a class="live" href="https://ps02-one-person-many-phones.onrender.com/"><svg class="ic"><use href="#i-arrow"/></svg>ps02-one-person-many-phones.onrender.com</a></div>
   <div class="closing">Catch the <span>ring</span>, not the <em>family</em>.<small>Thank you · questions welcome · team kpn_balance</small></div>
   <div class="facts">
     <span class="fact"><svg class="ic"><use href="#i-shield"/></svg>Standard library only</span>
